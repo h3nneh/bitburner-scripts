@@ -241,7 +241,7 @@ static reasoning and say so in the response.
 - `work-for-factions.js`: faction progression, infiltration orchestration, crime/training flow
 - `infiltration-runner.js`: one-shot infiltration executor with explicit args
 - `faction-manager.js`: augmentation affordability/purchase/status output
-- `autopilot.js`: top-level orchestration and install decisions
+- `autopilot.js`: top-level orchestration; launches `faction-manager.js --manage-installs` and shows its status
 - `daemon.js`: orchestration launcher/helper scheduler. All non-hacking script launches stay here, and it must launch the batcher (`puppet.js` by default, `hack.js` with `--disable-puppet`) as a separate Netscript process, not import it or duplicate the hacking scheduler.
 - `hack.js`: legacy hacking/prep/targeting engine, used only with `daemon.js --disable-puppet`. It must not launch helper/periodic automation.
 - Rooting servers and port-cracker state such as `updatePortCrackers` belong in `hack.js`, not `daemon.js`.
