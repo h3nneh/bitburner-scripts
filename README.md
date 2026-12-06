@@ -38,6 +38,13 @@ augmentation install or a destroyed BitNode.
   time as well (`boost.js`), so a game second is worth the same at every speed.
 - Wins the casino's ten billion at roulette after every reset while that money still matters
   (`act/casino.js`, exploit: the wheel is predictable).
+- Buys augmentations by worth per price and sends the reputation where it opens the most worth
+  (`worth` in `lib/augs.js`: the hacking multiplier first, because the run waits for hacking
+  level 2500 most of the time); the one Shadows of Anarchy augmentation that raises the
+  reputation per infiltration is bought before the others multiply its price.
+- Catches exceptions instead of raising the game's error dialog (`lib/guard.js`): a script logs
+  them to `data/errors.txt`, `main.js` survives a failed round and the dashboard shows recent
+  errors as a tile.
 
 ## Limits
 
