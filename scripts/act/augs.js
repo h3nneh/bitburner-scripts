@@ -1,5 +1,5 @@
 // One-shot: buys augmentations when a worthwhile batch is affordable and then installs them.
-import { GOVERNOR_GAIN, NFG, RED_PILL, STAT_WEIGHTS, available, detours, statDetour, gameClock, governorLevels, hackingGain, installState, MIN_GAIN, PENDING_GAIN, pendingAugs, savesFor, waitsForGraft, planPurchases, priceStep, shouldInstall, statGain, stocksClear, worth } from '../lib/augs.js';
+import { GOVERNOR_GAIN, NFG, RED_PILL, STAT_WEIGHTS, available, daedalusOpen, detours, statDetour, gameClock, governorLevels, hackingGain, installState, MIN_GAIN, PENDING_GAIN, pendingAugs, savesFor, waitsForGraft, planPurchases, priceStep, shouldInstall, statGain, stocksClear, worth } from '../lib/augs.js';
 import { chooseTarget } from '../lib/infil.js';
 import { NO_WORK } from '../lib/work.js';
 import { multRows } from '../lib/planrows.js';
@@ -91,7 +91,7 @@ export const main = guarded('act/augs.js', async (ns) => {
   ns.write(CLOCK_FILE, JSON.stringify(clock), 'w');
   const minutes = clock.minutes;
   const names = [...queued, ...plan.map((p) => p.name)];
-  const daedalus = { joined: factions.includes(DAEDALUS), favor: sing.getFactionFavor(DAEDALUS), favorGain: sing.getFactionFavorGain(DAEDALUS), favorNeeded: ns.getFavorToDonate(), rep: sing.getFactionRep(DAEDALUS), pillRep: sing.getAugmentationRepReq(RED_PILL) };
+  const daedalus = { joined: daedalusOpen(factions.includes(DAEDALUS), sing.getOwnedAugmentations(false)), favor: sing.getFactionFavor(DAEDALUS), favorGain: sing.getFactionFavorGain(DAEDALUS), favorNeeded: ns.getFavorToDonate(), rep: sing.getFactionRep(DAEDALUS), pillRep: sing.getAugmentationRepReq(RED_PILL) };
   const installed = sing.getOwnedAugmentations(false).length; // the NeuroFlux Governor counts once, as in the game's own check
   const required = JSON.parse(ns.read(CAPS_FILE) || '{}').multipliers ? ns.getBitNodeMultipliers().DaedalusAugsRequirement : AUGS_NEEDED;
   const counted = names.filter((name) => name !== NFG);

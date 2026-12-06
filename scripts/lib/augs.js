@@ -170,6 +170,11 @@ export const pendingAugs = ({ offers, owned, planned, fed }) => {
 // together. An install without them throws their reputation away.
 export const savesFor = ({ cost, money }) => cost > money && cost <= money * MONEY_REACH;
 
+// Whether Daedalus counts as joined for the install rules: an install wipes the reputation that buys
+// its red pill, but once the pill is installed nothing is lost there and the run waits for the
+// hacking level alone. installed: names of the installed augmentations.
+export const daedalusOpen = (joined, installed) => joined && !installed.includes(RED_PILL);
+
 // daedalus: { joined, favor, favorGain, favorNeeded } or undefined;
 // installed / required: augmentations installed and the number Daedalus asks for;
 // gain: what the batch adds to the hacking multiplier (sum of hackingGain, NeuroFlux levels included).

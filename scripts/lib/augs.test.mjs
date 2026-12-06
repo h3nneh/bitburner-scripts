@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GOVERNOR_GAIN, HARMONIZER, NFG, RED_PILL, available, gameClock, governorLevels, hackingGain, installState, waitsForGraft, planPurchases, priceStep, shouldInstall, stocksClear, worth, statGain, STAT_WEIGHTS, pendingAugs, savesFor, detours, statDetour } from './augs.js';
+import { GOVERNOR_GAIN, HARMONIZER, NFG, RED_PILL, available, daedalusOpen, gameClock, governorLevels, hackingGain, installState, waitsForGraft, planPurchases, priceStep, shouldInstall, stocksClear, worth, statGain, STAT_WEIGHTS, pendingAugs, savesFor, detours, statDetour } from './augs.js';
 
 const offer = (name, price, over = {}) => ({ name, faction: 'F', price, repReq: 10, rep: 100, prereqs: [], ...over });
 
@@ -296,4 +296,13 @@ test('detours pays the stat augmentations first when they lift the infiltrations
   assert.equal(detours({ daedalus: before, levels, lift: { now: 142, then: 146 }, reached: { now: 142, then: 291 }, level: 2100, installed: 48, required: 31 }), true);
   assert.equal(detours({ daedalus: before, levels, lift: { now: 142, then: 146 }, reached: { now: 142, then: 291 }, level: 1500, installed: 48, required: 31 }), false);
   assert.equal(detours({ daedalus: before, levels, lift: { now: 142, then: 146 }, reached: { now: 142, then: 291 }, level: 2100, installed: 20, required: 31 }), false);
+});
+
+test('daedalusOpen: Daedalus holds installs back only until its red pill is installed', () => {
+  assert.equal(daedalusOpen(true, ['BitWire']), true);
+  assert.equal(daedalusOpen(false, ['BitWire']), false);
+  assert.equal(daedalusOpen(true, ['BitWire', RED_PILL]), false); // the rest of the run waits for the hacking level
+  const joinedAgain = { joined: daedalusOpen(true, [RED_PILL]), favor: 241, favorGain: 7, favorNeeded: 150 };
+  assert.equal(shouldInstall({ names: ['a'], minutes: 60, daedalus: joinedAgain, installed: 64, required: 30, gain: Math.log(1.5) }), true);
+  assert.equal(installState({ install: false, daedalus: joinedAgain, installed: 64, required: 30 }), '');
 });

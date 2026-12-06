@@ -1,6 +1,6 @@
 // Pure: what to buy and whether to install, decided as act/augs.js does with the Singularity API, from
 // what the game's pages show. Used when playing without that API.
-import { GOVERNOR_GAIN, NFG, PENDING_GAIN, RED_PILL, available, governorLevels, installState, pendingAugs, planPurchases, priceStep, savesFor, shouldInstall } from './augs.js';
+import { GOVERNOR_GAIN, NFG, PENDING_GAIN, RED_PILL, available, daedalusOpen, governorLevels, installState, pendingAugs, planPurchases, priceStep, savesFor, shouldInstall } from './augs.js';
 import { chooseTarget } from './infil.js';
 
 const DAEDALUS = 'Daedalus';
@@ -30,9 +30,9 @@ const liftOf = (skills, stats) => {
   return { now: rate(sum), then: rate(sum * Math.exp(stats)) };
 };
 
-const daedalusOf = (joined, offers) => {
+const daedalusOf = (joined, offers, installed) => {
   const faction = joined.find((f) => f.name === DAEDALUS);
-  return { joined: faction !== undefined, favor: faction?.favor ?? 0, favorGain: faction === undefined ? 0 : favorGain(faction.favor, faction.rep), favorNeeded: FAVOR_TO_DONATE, rep: faction?.rep ?? 0, pillRep: offers.find((o) => o.name === RED_PILL)?.repReq };
+  return { joined: daedalusOpen(faction !== undefined, installed), favor: faction?.favor ?? 0, favorGain: faction === undefined ? 0 : favorGain(faction.favor, faction.rep), favorNeeded: FAVOR_TO_DONATE, rep: faction?.rep ?? 0, pillRep: offers.find((o) => o.name === RED_PILL)?.repReq };
 };
 
 // world: { factions (lib/reads.js), offers and owned (lib/handplan.js), installed: names, money,
@@ -46,7 +46,7 @@ export const installPlan = ({ factions, offers, owned, installed, money, minutes
   const names = [...queued, ...plan.map((p) => p.name)];
   const counted = names.filter((name) => name !== NFG);
   const batch = batchOf({ plan, names, offers, joined, money, step });
-  const daedalus = daedalusOf(joined, offers);
+  const daedalus = daedalusOf(joined, offers, installed);
   const near = pendingAugs({ offers, owned, planned: names, fed });
   const cost = planPurchases(available(offers, owned).filter((o) => o.hacking >= PENDING_GAIN), owned, Infinity, step).reduce((sum, p) => sum + p.cost, 0);
   const saving = installed.length >= AUGS_NEEDED && !daedalus.joined && savesFor({ cost, money });
