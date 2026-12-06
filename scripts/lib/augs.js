@@ -101,16 +101,31 @@ export const governorLevels = ({ price, repReq, rep, money, step = PRICE_STEP, l
   price > money || repReq > rep || levels >= GOVERNOR_MAX ? levels : governorLevels({ price: price * GOVERNOR_STEP * step, repReq: repReq * GOVERNOR_STEP, rep, money: money - price, step, levels: levels + 1 });
 
 // names: augmentations queued or about to be bought; minutes since the last install;
+const PENDING_GAIN = Math.log(1.05); // hacking multiplier an augmentation has to add to be waited for
+const REP_REACH = 250e3; // reputation still missing that is worth the wait (under an hour of infiltration)
+const MONEY_REACH = 5; // times the money an augmentation may cost to be waited for
+const HOLD_LIMIT = 300; // game minutes since the last install after which nothing is waited for
+
+// An install wipes the reputation with every faction. The hacking augmentations it would throw away:
+// those whose reputation is nearly earned, and those that have it but not yet the money.
+// offers: [{ name, hacking, rep, repReq, price }]; planned: names queued or about to be bought.
+export const pendingAugs = ({ offers, owned, planned, money }) => {
+  const open = offers.filter((o) => o.name !== NFG && (o.hacking ?? 0) >= PENDING_GAIN && !owned.includes(o.name) && !planned.includes(o.name));
+  const near = open.filter((o) => (o.rep >= o.repReq ? o.price <= money * MONEY_REACH : o.repReq - o.rep <= REP_REACH));
+  return [...new Set(near.map((o) => o.name))];
+};
+
 // daedalus: { joined, favor, favorGain, favorNeeded } or undefined;
 // installed / required: augmentations installed and the number Daedalus asks for;
 // gain: what the batch adds to the hacking multiplier (sum of hackingGain, NeuroFlux levels included).
 // Every install wipes hacking experience, Stanek's charge, money and servers. While the number of
 // augmentations counts, a batch is a number of them; after that the run waits for the hacking level,
 // and a batch is a gain in its multiplier (less of it after a long window).
-export const shouldInstall = ({ names, minutes, daedalus, installed = 0, required = 0, gain, lift }) => {
+export const shouldInstall = ({ names, minutes, daedalus, installed = 0, required = 0, gain, lift, pending = [] }) => {
   if (names.includes(RED_PILL)) return true;
   if (daedalus?.joined) return (unlocksDonations(daedalus) && !pillInReach(daedalus)) || liftsInfiltration({ names, daedalus, lift });
   if (installed < required && installed + names.length >= required) return true;
+  if (installed >= required && pending.length > 0 && minutes < HOLD_LIMIT) return false;
   const enough = minutes > PATIENCE ? MIN_GAIN / 2 : MIN_GAIN;
   const batch = installed < required || gain === undefined ? names.length >= BATCH : names.length > 0 && gain >= enough;
   return batch || SLOW.some((rule) => names.length >= rule.count && minutes > rule.minutes);
