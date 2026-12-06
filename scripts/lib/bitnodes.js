@@ -27,6 +27,21 @@ export const nextBitNode = (owned, current) => {
 // first game). Returns the overrides, Map(n -> level), for every Source-File owned above that.
 export const overridesFor = (owned, wanted = {}) => new Map([...owned].filter(([n, level]) => (wanted[n] ?? 0) < level).map(([n]) => [n, wanted[n] ?? 0]));
 
+// What a rehearsal with the levels `sf` enters its BitNode with: { overrides, intelligence: the level
+// to cap it at (a game without Source-File 5 has none; the game takes no less than 1) or null }.
+export const rehearsalOptions = (owned, sf = {}) => ({ overrides: overridesFor(owned, sf), intelligence: (sf[INTELLIGENCE_NODE] ?? 0) > 0 ? null : 1 });
+
+// The rehearsals asked for (data/rehearse.txt): one request { node, sf } or a list of them, played in turn.
+export const rehearsals = (text) => {
+  const asked = JSON.parse(text || '[]') ?? [];
+  return Array.isArray(asked) ? asked : [asked];
+};
+
+// The requests that play the plan's steps `from`..`to` as rehearsals: each BitNode with the levels the
+// steps before it gave.
+export const campaign = (from = 0, to = PLAN.length) =>
+  PLAN.slice(from, to).map(([node], index) => ({ node, sf: Object.fromEntries(new Map(PLAN.slice(0, from + index))) }));
+
 // Where to go after destroying `current`: { node, overrides, rehearsal: its active levels or null,
 // intelligence: the level to cap it at or null }.
 // owned: the active levels; overrides: those of the current BitNode; request: { node, sf } or null.
@@ -37,7 +52,7 @@ export const nextStop = ({ owned, current, overrides, request }) => {
   if (overrides.size > 0) return { node: ENDLESS, ...plain };
   if (request === null) return { node: nextBitNode(owned, current), ...plain };
   const sf = request.sf ?? {};
-  return { node: request.node, overrides: overridesFor(afterDestroying(owned, current), sf), rehearsal: sf, intelligence: (sf[INTELLIGENCE_NODE] ?? 0) > 0 ? null : 1 };
+  return { node: request.node, rehearsal: sf, ...rehearsalOptions(afterDestroying(owned, current), sf) };
 };
 
 // Log of finished BitNodes: [{ node, level, gameHours, realMinutes }], the newest `limit` of them.

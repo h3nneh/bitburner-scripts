@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ENDLESS, afterDestroying, finishedRun, milestones, nextBitNode, nextStop, overridesFor, recordRun, runRows, freshNode, trialOn } from './bitnodes.js';
+import { ENDLESS, afterDestroying, campaign, finishedRun, milestones, rehearsalOptions, rehearsals, nextBitNode, nextStop, overridesFor, recordRun, runRows, freshNode, trialOn } from './bitnodes.js';
 
 const owned = (levels) => new Map(Object.entries(levels).map(([n, level]) => [Number(n), level]));
 
@@ -100,4 +100,27 @@ test('finishedRun: the log entry of a BitNode, a rehearsal marked as one', () =>
   assert.deepEqual(run.rehearsal, { 4: 1 }); // the levels it was played with
   assert.equal(run.distorted, true); // says nothing about the BitNode as it is played otherwise
   assert.deepEqual(run.marks, {});
+});
+
+test('rehearsals reads one request or a list of them', () => {
+  assert.deepEqual(rehearsals(''), []);
+  assert.deepEqual(rehearsals('{"node":1,"sf":{}}'), [{ node: 1, sf: {} }]);
+  assert.deepEqual(rehearsals('[{"node":4,"sf":{"1":1}},{"node":4,"sf":{"1":1,"4":1}}]').length, 2);
+});
+
+test('campaign plays the plan from the start: each BitNode with the levels the ones before it gave', () => {
+  const steps = campaign(0, 5);
+  assert.deepEqual(steps[0], { node: 1, sf: {} });
+  assert.deepEqual(steps[1], { node: 4, sf: { 1: 1 } });
+  assert.deepEqual(steps[3], { node: 4, sf: { 1: 1, 4: 2 } });
+  assert.deepEqual(steps[4], { node: 1, sf: { 1: 1, 4: 3 } });
+  assert.deepEqual(campaign(1, 2), [{ node: 4, sf: { 1: 1 } }]);
+});
+
+test('rehearsalOptions: the overrides and the intelligence cap of a rehearsal', () => {
+  const have = owned({ 1: 3, 4: 3, 5: 3, 12: 46 });
+  const bare = rehearsalOptions(have, {});
+  assert.deepEqual([...bare.overrides], [[1, 0], [4, 0], [5, 0], [12, 0]]);
+  assert.equal(bare.intelligence, 1);
+  assert.equal(rehearsalOptions(have, { 5: 1 }).intelligence, null);
 });

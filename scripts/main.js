@@ -22,6 +22,7 @@ const DAEMONS = [
   ['darknet.js', 64],
 ];
 const ACTIONS = [
+  'act/rehearse.js',
   'act/casino.js',
   'act/stanek.js',
   'act/programs.js',
@@ -61,6 +62,7 @@ const NEEDS = {
   'act/hacknet.js': ['hacknetServers'],
   'act/augs.js': SINGULARITY,
   'act/destroy.js': SINGULARITY,
+  'act/rehearse.js': SINGULARITY,
 };
 const CYCLE_MS = 20000; // game time; real time is shorter while boost.js runs
 const POLL_MS = 100;

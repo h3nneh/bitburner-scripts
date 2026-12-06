@@ -1,8 +1,8 @@
 // One-shot: finishes the BitNode as soon as the world daemon can be hacked and enters the next one
 // of the plan in lib/bitnodes.js. Args: next BitNode (overrides the plan). data/rehearse.txt asks
-// for a rehearsal instead: { node, sf: { n: level } } plays that BitNode next with only those
-// Source-File levels active ({} = as a first game), and afterwards the plan goes on.
-import { finishedRun, nextStop, recordRun } from '../lib/bitnodes.js';
+// for rehearsals instead: { node, sf: { n: level } } (or a list of them, played in turn) plays that
+// BitNode next with only those Source-File levels active ({} = as a first game).
+import { finishedRun, nextStop, recordRun, rehearsals } from '../lib/bitnodes.js';
 import { guarded } from '../lib/guard.js';
 
 const DAEMON = 'w0r1d_d43m0n';
@@ -33,7 +33,7 @@ const flumeReady = async (ns) => {
 export const main = guarded('act/destroy.js', async (ns) => {
   if (!ns.serverExists(DAEMON) || ns.getHackingLevel() < ns.getServerRequiredHackingLevel(DAEMON)) return;
   const reset = ns.getResetInfo();
-  const request = ns.args.length > 0 ? null : json(ns, REHEARSE_FILE, 'null');
+  const [request = null, ...later] = ns.args.length > 0 ? [] : rehearsals(ns.read(REHEARSE_FILE));
   const planned = nextStop({ owned: reset.ownedSF, current: reset.currentNode, overrides: reset.bitNodeOptions.sourceFileOverrides, request });
   const asked = ns.args.length > 0 ? { ...planned, node: Number(ns.args[0]) } : planned;
   // No rehearsal without the way out of it: then the BitNode ends as the plan says and the request stays.
@@ -41,6 +41,6 @@ export const main = guarded('act/destroy.js', async (ns) => {
   const run = finishedRun({ reset, minutes: json(ns, NODE_CLOCK_FILE, 'null')?.minutes ?? 0, marks: json(ns, MARKS_FILE, 'null'), now: Date.now() });
   ns.write(RUNS_FILE, JSON.stringify(recordRun(json(ns, RUNS_FILE, '[]'), run, RUNS_KEPT)), 'w');
   if (stop.rehearsal === null) return ns.singularity.destroyW0r1dD43m0n(stop.node, RESTART);
-  ns.write(REHEARSE_FILE, '', 'w');
+  ns.write(REHEARSE_FILE, JSON.stringify(later), 'w');
   return ns.singularity.destroyW0r1dD43m0n(stop.node, SMALL_START, { sourceFileOverrides: stop.overrides, intelligenceOverride: stop.intelligence ?? undefined });
 });
