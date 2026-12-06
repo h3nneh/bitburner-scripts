@@ -1,6 +1,7 @@
 // One-shot: buys augmentations when a worthwhile batch is affordable and then installs them.
 import { NFG, available, gameClock, installState, waitsForGraft, planPurchases, shouldInstall } from '../lib/augs.js';
 import { statusFile, statusText } from '../lib/status.js';
+import { guarded } from '../lib/guard.js';
 
 const RESTART = 'main.js';
 const STOCKS = 'stocks.js';
@@ -41,7 +42,7 @@ const spendRest = (ns, factions) => {
 };
 
 /** @param {NS} ns */
-export async function main(ns) {
+export const main = guarded('act/augs.js', async (ns) => {
   const sing = ns.singularity;
   const factions = ns.getPlayer().factions;
   const owned = sing.getOwnedAugmentations(true);
@@ -65,4 +66,4 @@ export async function main(ns) {
   plan.forEach((p) => sing.purchaseAugmentation(p.faction, p.name));
   spendRest(ns, factions);
   sing.installAugmentations(RESTART);
-}
+});

@@ -1,8 +1,9 @@
 // One-shot: buys the TOR router and the port openers as soon as they are affordable.
 import { PROGRAMS, nextPurchase } from '../lib/progress.js';
+import { guarded } from '../lib/guard.js';
 
 /** @param {NS} ns */
-export async function main(ns) {
+export const main = guarded('act/programs.js', async (ns) => {
   const sing = ns.singularity;
   const buyNext = () => {
     const item = nextPurchase({
@@ -15,4 +16,4 @@ export async function main(ns) {
     return item === 'tor' ? sing.purchaseTor() : sing.purchaseProgram(item);
   };
   while (buyNext()) await ns.sleep(10);
-}
+});

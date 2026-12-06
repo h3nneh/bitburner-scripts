@@ -2,6 +2,7 @@
 // the player is free (see data/player.txt, written by act/work.js).
 import { bestCity, chooseAction, nextSkill } from './lib/blade.js';
 import { statusFile, statusText } from './lib/status.js';
+import { guarded } from './lib/guard.js';
 
 const PLAYER_FILE = 'data/player.txt'; // 'free' when no other work needs the player
 const CITIES = ['Sector-12', 'Aevum', 'Chongqing', 'New Tokyo', 'Ishima', 'Volhaven'];
@@ -23,6 +24,7 @@ const look = (ns) => {
   const blackOp = next === null ? null : { name: next.name, chance: b.getActionEstimatedSuccessChance('Black Operations', next.name), rankOk: b.getRank() >= next.rank };
   return {
     stamina: b.getStamina(),
+    hp: [ns.getPlayer().hp.current, ns.getPlayer().hp.max],
     chaos: b.getCityChaos(b.getCity()),
     current: b.getCurrentAction(),
     blackOp,
@@ -41,7 +43,7 @@ const act = (ns) => {
 };
 
 /** @param {NS} ns */
-export async function main(ns) {
+export const main = guarded('bladeburner.js', async (ns) => {
   ns.disableLog('ALL');
   const b = ns.bladeburner;
   while (true) {
@@ -58,4 +60,4 @@ export async function main(ns) {
     card(ns, [['action', doing], ['rank', Math.floor(b.getRank())], ['skill points', b.getSkillPoints()], ['next black op', next === null ? 'all done' : `${next.name} at rank ${next.rank}`]]);
     await b.nextUpdate();
   }
-}
+});

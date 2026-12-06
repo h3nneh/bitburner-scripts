@@ -1,6 +1,7 @@
 // One-shot: sells hashes for money and buys the hacknet upgrades that pay back quickly.
 import { bestUpgrade, hashesToSell } from '../lib/hacknet.js';
 import { statusFile, statusText } from '../lib/status.js';
+import { guarded } from '../lib/guard.js';
 
 const SELL = 'Sell for Money';
 const SELL_VALUE = 1e6;
@@ -34,7 +35,7 @@ const buy = (ns, move) => {
 };
 
 /** @param {NS} ns */
-export async function main(ns) {
+export const main = guarded('act/hacknet.js', async (ns) => {
   const h = ns.hacknet;
   const sold = hashesToSell(h.numHashes(), h.hashCost(SELL));
   if (sold > 0) h.spendHashes(SELL, undefined, sold);
@@ -44,4 +45,4 @@ export async function main(ns) {
   const nodes = look(ns).nodes;
   const rows = [['servers', nodes.length], ['hashes/s', nodes.reduce((sum, n) => sum + n.production, 0).toFixed(3)], ['sold for', `${sold} m`], ['upgrades bought', bought]];
   ns.write(statusFile('hacknet'), statusText(rows, Date.now()), 'w');
-}
+});

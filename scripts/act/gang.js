@@ -1,6 +1,7 @@
 // One-shot: founds the gang once the karma allows it, then recruits, equips, ascends and assigns.
 import { MAX_MEMBERS, affordableGear, assignments, shouldAscend, shouldFight } from '../lib/gang.js';
 import { statusFile, statusText } from '../lib/status.js';
+import { guarded } from '../lib/guard.js';
 
 const FACTION = 'Slum Snakes';
 const KARMA = -54000;
@@ -37,7 +38,7 @@ const manage = (ns) => {
 };
 
 /** @param {NS} ns */
-export async function main(ns) {
+export const main = guarded('act/gang.js', async (ns) => {
   if (!ns.gang.inGang()) return found(ns);
   const { gang, members, plan, bought, fight } = manage(ns);
   const jobs = Object.values(plan).reduce((acc, task) => ({ ...acc, [task]: (acc[task] ?? 0) + 1 }), {});
@@ -51,4 +52,4 @@ export async function main(ns) {
     ...Object.entries(jobs),
   ];
   ns.write(statusFile('gang'), statusText(rows, Date.now()), 'w');
-}
+});

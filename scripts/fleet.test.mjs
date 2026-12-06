@@ -32,6 +32,7 @@ const fakeNs = ({ money = 1e6, names = [], args = [], maxSleeps = 0, files = {} 
       },
     },
     read: (file) => state.files?.[file] ?? '',
+    write: (file, text) => void (state.files[file] = text),
     sleep: async () => {
       sleeps += 1;
       if (sleeps > maxSleeps) throw new Error('stop');
@@ -52,15 +53,16 @@ test('step upgrades when the slots are full', () => {
   assert.deepEqual(ns.state.upgraded, [['c-0', 32]]);
 });
 
-test('main keeps spending down to the reserve, then sleeps', async () => {
+test('main keeps spending down to the reserve, then sleeps; an exception ends it with a log entry', async () => {
   const ns = fakeNs({ money: 3e6, args: [1, 500000] });
-  await assert.rejects(main(ns), /stop/);
+  await main(ns); // the fake sleep ends the loop with an exception, which the guard logs
   assert.deepEqual(ns.state.bought, [['c-0', 32], ['c-1', 8]]);
+  assert.match(ns.state.files['data/errors.txt'], /stop/);
   assert.ok(ns.state.money >= 500000);
 });
 
 test('main buys nothing while the hack manager reports idle threads', async () => {
   const ns = fakeNs({ money: 3e6, args: [1, 500000], files: { 'status/hack.txt': JSON.stringify({ at: 0, rows: [['threads', '10/1000 busy']] }) } });
-  await assert.rejects(main(ns), /stop/);
+  await main(ns); // the fake sleep ends the loop with an exception, which the guard logs
   assert.deepEqual(ns.state.bought, []);
 });

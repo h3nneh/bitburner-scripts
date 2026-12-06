@@ -2,7 +2,7 @@
 import { parseStatus } from './status.js';
 
 // The suite itself first, then what earns money, what earns progress, and the side activities.
-const ORDER = ['main', 'runs', 'boost', 'hack', 'fleet', 'stocks', 'corp', 'hacknet', 'gang', 'work', 'company', 'infil', 'augs', 'graft', 'sleeves', 'bladeburner', 'go', 'stanek', 'contracts', 'casino'];
+const ORDER = ['main', 'runs', 'boost', 'errors', 'specs', 'hack', 'fleet', 'stocks', 'corp', 'hacknet', 'gang', 'work', 'company', 'infil', 'augs', 'graft', 'sleeves', 'bladeburner', 'go', 'stanek', 'contracts', 'casino'];
 const UNITS = [[1e15, 'q'], [1e12, 't'], [1e9, 'b'], [1e6, 'm'], [1e3, 'k']];
 
 const rank = (name) => (ORDER.includes(name) ? ORDER.indexOf(name) : ORDER.length);

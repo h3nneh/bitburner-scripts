@@ -7,6 +7,7 @@ const REST_UNTIL = 0.95;
 const CHAOS_LIMIT = 50;
 const SAFE = 0.8; // lowest success estimate accepted for contracts and operations
 const BLACK_OP_SAFE = 0.95;
+const FRAGILE_HP = 150; // maximum health below which a single failure can mean hospital
 const UNSURE = 0.1; // spread of an estimate that calls for field analysis
 const AVOIDED = ['Raid', 'Stealth Retirement Operation']; // they kill the population the other actions need
 
@@ -14,17 +15,19 @@ const resting = (current) => current?.name === REST.name;
 
 const worth = (a) => (a.rankGain * a.chance[0]) / a.time;
 
-// view: { stamina: [now, max], chaos, current: { type, name } | null,
+// view: { stamina: [now, max], hp: [now, max] (of the player), chaos, current: { type, name } | null,
 //         blackOp: { name, chance: [min, max], rankOk } | null,
 //         actions: [{ type, name, chance: [min, max], count, rankGain, time }] }
 export const chooseAction = (view) => {
-  const share = view.stamina[0] / view.stamina[1];
+  const hp = view.hp ?? [FRAGILE_HP, FRAGILE_HP]; // unknown health counts as sound
+  const share = Math.min(view.stamina[0] / view.stamina[1], hp[0] / hp[1]); // the chamber restores both
   if (share < REST_BELOW || (resting(view.current) && share < REST_UNTIL)) return REST;
   if (view.chaos > CHAOS_LIMIT) return general('Diplomacy');
   const open = view.actions.filter((a) => a.count >= 1 && !AVOIDED.includes(a.name));
   if (open.some((a) => a.chance[1] - a.chance[0] > UNSURE)) return general('Field Analysis');
   if (view.blackOp?.rankOk && view.blackOp.chance[0] >= BLACK_OP_SAFE) return { type: 'Black Operations', name: view.blackOp.name };
-  const pick = open.filter((a) => a.chance[0] >= SAFE).toSorted((a, b) => worth(b) - worth(a))[0];
+  const safe = hp[1] < FRAGILE_HP ? BLACK_OP_SAFE : SAFE; // a failed action costs health: a weak player cannot afford one
+  const pick = open.filter((a) => a.chance[0] >= safe).toSorted((a, b) => worth(b) - worth(a))[0];
   return pick === undefined ? general('Training') : { type: pick.type, name: pick.name };
 };
 

@@ -3,6 +3,7 @@ import { NFG } from '../lib/augs.js';
 import { statusFile, statusText } from '../lib/status.js';
 import { idleTask, sameTask } from '../lib/sleeves.js';
 import { chooseFaction, missingRep, nextRep, worthWorking } from '../lib/work.js';
+import { guarded } from '../lib/guard.js';
 
 const WORK_TYPES = ['hacking', 'field', 'security'];
 const GYM = 'Powerhouse Gym';
@@ -38,7 +39,7 @@ const idle = (ns, current, karmaDone) => {
 };
 
 /** @param {NS} ns */
-export async function main(ns) {
+export const main = guarded('act/work.js', async (ns) => {
   const sing = ns.singularity;
   const owned = sing.getOwnedAugmentations(true);
   const goalsOf = (faction) => sing.getAugmentationsFromFaction(faction).filter((aug) => aug !== NFG && !owned.includes(aug)).map((aug) => sing.getAugmentationRepReq(aug));
@@ -64,4 +65,4 @@ export async function main(ns) {
   ns.write(MISSING_FILE, JSON.stringify(factions.filter((f) => !excluded.includes(f.name)).map((f) => ({ name: f.name, missing: missingRep(f) }))), 'w');
   const rows = [['player', label], ['karma', Math.round(ns.heart.break())], ...factions.filter((f) => missingRep(f) > 0).toSorted((a, b) => missingRep(a) - missingRep(b)).map((f) => [f.name, `${Math.round(f.rep)} rep, ${Math.round(missingRep(f))} missing`])];
   ns.write(statusFile('work'), statusText(rows, Date.now()), 'w');
-}
+});

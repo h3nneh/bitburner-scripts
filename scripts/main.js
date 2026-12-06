@@ -1,8 +1,9 @@
 // Entry point: keeps the daemons running and runs the one-shot actions in turn. Start: `run main.js`.
 import { gameClock } from './lib/augs.js';
-import { markText, milestones, runRows } from './lib/bitnodes.js';
+import { markText, milestones, runRows, freshNode } from './lib/bitnodes.js';
 import { capabilities, lacking } from './lib/caps.js';
 import { statusFile, statusText } from './lib/status.js';
+import { ERRORS_FILE, errorLog, guarded, recent } from './lib/guard.js';
 
 const HOME_RESERVE = 80; // GB the hack manager leaves free on home for everything else
 // [script, home RAM in GB from which it is started, ...args]
@@ -64,6 +65,9 @@ const RUNS_FILE = 'data/runs.txt'; // finished BitNodes, written by act/destroy.
 const SPEED_FILE = 'speed.txt';
 const CAPS_FILE = 'data/caps.txt'; // what the BitNode offers, for the scripts with optional parts
 const LIQUIDATE_FILE = 'data/liquidate.txt'; // request to the stock daemon, void after an install
+const CHARGE_FILE = 'data/charge.txt'; // fragments the manager charges, from act/stanek.js
+const ERROR_AGE_MS = 600000; // real time an exception stays on the dashboard
+const ERROR_ROWS = 6;
 const RUN_FILE = 'data/run.txt'; // JSON list of [script, ...args] to start once, written from outside
 const RESTART_FILE = 'data/restart.txt'; // JSON list of scripts to restart after an update, written from outside
 
@@ -122,22 +126,38 @@ const tickNodeClock = (ns) => {
   ns.write(statusFile('runs'), statusText(rows, Date.now()), 'w');
 };
 
+// Shows the exceptions of the last minutes on the dashboard (the scripts log them, see lib/guard.js).
+const showErrors = (ns) => {
+  const rows = recent(errorLog(ns.read(ERRORS_FILE)), Date.now(), ERROR_AGE_MS).slice(0, ERROR_ROWS);
+  if (rows.length > 0) ns.write(statusFile('errors'), statusText(rows, Date.now()), 'w');
+  else if (ns.fileExists(statusFile('errors'), 'home')) ns.rm(statusFile('errors'));
+};
+
+// One round: keeps the daemons alive, runs the actions in turn and reports.
+const cycle = async (ns, caps) => {
+  applyRestarts(ns);
+  applyRuns(ns);
+  const daemons = DAEMONS.map((entry) => [entry[0], blocked(entry[0], caps) ?? ensure(ns, entry)]);
+  const actions = [];
+  for (const script of ACTIONS) actions.push([script, blocked(script, caps) ?? (await runOnce(ns, script))]);
+  tickNodeClock(ns);
+  showErrors(ns);
+  const rows = [...daemons, ...actions].filter(([, state]) => state !== 'missing');
+  ns.write(statusFile('main'), statusText(rows, Date.now()), 'w');
+};
+
 /** @param {NS} ns */
 export async function main(ns) {
   ns.disableLog('ALL');
   ns.write(LIQUIDATE_FILE, '', 'w');
   ns.ls('home', STATUS_DIR).forEach((file) => ns.rm(file)); // cards of modules that do not run (yet) would only mislead
-  const caps = capabilities(ns.getResetInfo());
+  const reset = ns.getResetInfo();
+  if (freshNode(reset)) ns.write(CHARGE_FILE, '[]', 'w'); // the fragments of the last BitNode are gone
+  const caps = capabilities(reset);
   ns.write(CAPS_FILE, JSON.stringify(caps), 'w');
+  const round = guarded('main.js', (game) => cycle(game, caps)); // an exception costs one round, not the whole suite
   while (true) {
-    applyRestarts(ns);
-    applyRuns(ns);
-    const daemons = DAEMONS.map((entry) => [entry[0], blocked(entry[0], caps) ?? ensure(ns, entry)]);
-    const actions = [];
-    for (const script of ACTIONS) actions.push([script, blocked(script, caps) ?? (await runOnce(ns, script))]);
-    tickNodeClock(ns);
-    const rows = [...daemons, ...actions].filter(([, state]) => state !== 'missing');
-    ns.write(statusFile('main'), statusText(rows, Date.now()), 'w');
+    await round(ns);
     await ns.sleep(CYCLE_MS);
   }
 }

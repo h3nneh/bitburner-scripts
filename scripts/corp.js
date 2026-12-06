@@ -4,6 +4,7 @@ import { statusFile, statusText } from './lib/status.js';
 import { bribeFactions, develop, finance, improve } from './corp/growth.js';
 import { CITIES, found, unlock, upgrade } from './corp/setup.js';
 import { link, staff, supply } from './corp/site.js';
+import { guarded } from './lib/guard.js';
 
 const NAME = 'Claude Corp';
 const SEED = 150e9;
@@ -81,7 +82,7 @@ const step = (ns, memo) => {
 };
 
 /** @param {NS} ns */
-export async function main(ns) {
+export const main = guarded('corp.js', async (ns) => {
   ns.disableLog('ALL');
   let memo = { offers: [], prices: {}, age: 0, divisions: 0, round: 0 };
   while (true) {
@@ -97,4 +98,4 @@ export async function main(ns) {
       card(ns, [['error', String(error?.message ?? error).slice(0, 300)]]);
     }
   }
-}
+});

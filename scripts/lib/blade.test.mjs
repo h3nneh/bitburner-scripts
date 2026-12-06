@@ -40,3 +40,17 @@ test('bestCity moves only when the current city has run low on synthoids', () =>
   assert.equal(bestCity(cities, 'Aevum'), 'Ishima');
   assert.equal(bestCity([{ name: 'Aevum', population: 2e9 }, cities[1]], 'Aevum'), 'Aevum');
 });
+
+test('chooseAction heals a hurt player before the next risky action', () => {
+  const rest = { type: 'General', name: 'Hyperbolic Regeneration Chamber' };
+  assert.deepEqual(chooseAction(view({ hp: [200, 1000] })), rest);
+  assert.deepEqual(chooseAction(view({ hp: [800, 1000], current: rest })), rest);
+  assert.deepEqual(chooseAction(view({ hp: [800, 1000] })), { type: 'Contracts', name: 'Tracking' });
+});
+
+test('chooseAction takes no chances while one failure would send the player to hospital', () => {
+  const risky = [action({ chance: [0.85, 0.85] })];
+  assert.deepEqual(chooseAction(view({ hp: [30, 30], actions: risky })), { type: 'General', name: 'Training' });
+  assert.deepEqual(chooseAction(view({ hp: [300, 300], actions: risky })), { type: 'Contracts', name: 'Tracking' });
+  assert.deepEqual(chooseAction(view({ hp: [30, 30], actions: [action({ chance: [0.99, 0.99] })] })), { type: 'Contracts', name: 'Tracking' });
+});

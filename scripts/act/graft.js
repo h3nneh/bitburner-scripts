@@ -1,6 +1,7 @@
 // One-shot: grafts strong hacking augmentations (no reset needed) and donates to factions for reputation.
 import { chooseGraft, donations } from '../lib/graft.js';
 import { statusFile, statusText } from '../lib/status.js';
+import { guarded } from '../lib/guard.js';
 
 const CITY = 'New Tokyo';
 const GRAFT_PART = 0.25; // of the money for one graft
@@ -35,10 +36,10 @@ const graft = (ns) => {
 };
 
 /** @param {NS} ns */
-export async function main(ns) {
+export const main = guarded('act/graft.js', async (ns) => {
   const donated = donate(ns);
   const doing = JSON.parse(ns.read(CAPS_FILE) || '{}').grafting ? graft(ns) : 'needs SF10';
   const entropy = ns.getPlayer().entropy;
   ns.write(ENTROPY_FILE, String(entropy), 'w');
   ns.write(statusFile('graft'), statusText([['grafting', doing], ['entropy', entropy], ['donated to', donated.join(', ') || '-']], Date.now()), 'w');
-}
+});

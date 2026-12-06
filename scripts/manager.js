@@ -3,7 +3,9 @@
 // Start: `run manager.js [home reserve GB] [notrain]`.
 import { crawl, routes } from './lib/net.js';
 import { SPACING_MS, THREAD_RAM, allocate, buildPool, jobs, planWave, poolSize, rankTargets, slotsFor, spareSlots, waveSize, waveSpan, needsXp, xpShare, xpTarget } from './lib/plan.js';
+import { specRows } from './lib/specs.js';
 import { statusFile, statusText } from './lib/status.js';
+import { guarded } from './lib/guard.js';
 
 export const STATUS = 'status.txt';
 const WORKERS = { h: 'w/hack.js', g: 'w/grow.js', w: 'w/weaken.js' };
@@ -19,6 +21,7 @@ const SPARE_SHARE = 0.1; // share of all threads kept from the waves for chargin
 const CHARGE_FILE = 'data/charge.txt'; // [{ x, y }] fragment roots, from act/stanek.js
 const HOME_RESERVE = 12; // default: the manager itself plus room for ad-hoc scripts
 const RESERVE_CAP = 1280; // home keeps half its RAM for the other modules, up to this
+const HOME_FILE = 'data/home.txt'; // { cores } of the home computer, from act/home.js
 const SPEED_FILE = 'speed.txt'; // factor by which the game clock runs faster than real time
 const DOORS = ['CSEC', 'avmnite-02h', 'I.I.I.I', 'run4theh111z', 'The-Cave', 'w0r1d_d43m0n']; // backdoor targets
 const HACKNET_PREFIX = 'hacknet-server-'; // these earn hashes and reject the hacking functions
@@ -159,12 +162,13 @@ const spend = (ns, pool, running, extra) => {
 };
 
 // Weakens `host` for hacking experience with `wanted` threads, unless an earlier round still runs.
-// Returns { trainers (pids), rest (the pool that is left for the waves) }.
+// running: { pids, threads } of the last round. Returns { trainers (pids), rest (the pool that is left
+// for the waves), training (threads at work) }.
 const train = (ns, pool, running, host, wanted) => {
-  const alive = running.filter((pid) => ns.isRunning(pid));
-  if (alive.length > 0 || host === null || wanted < 1) return { trainers: alive, rest: pool };
+  const alive = running.pids.filter((pid) => ns.isRunning(pid));
+  if (alive.length > 0 || host === null || wanted < 1) return { trainers: alive, rest: pool, training: alive.length > 0 ? running.threads : 0 };
   const { placed, rest } = allocate(pool, wanted);
-  return { trainers: placed.map((slot) => ns.exec(WORKERS.w, slot.host, slot.threads, host, 0, XP_TAG)).filter((pid) => pid > 0), rest };
+  return { trainers: placed.map((slot) => ns.exec(WORKERS.w, slot.host, slot.threads, host, 0, XP_TAG)).filter((pid) => pid > 0), rest, training: poolSize(placed) };
 };
 
 // Idle threads boost the reputation gain and charge Stanek's Gift, one fragment per round.
@@ -192,7 +196,7 @@ export const tick = (ns, state, now) => {
   const capacity = poolSize(buildPool(usable.map((s) => ({ ...s, usedRam: 0, workerRam: 0 })), reserve));
   const scale = Math.max(1, Number(ns.read(SPEED_FILE)) || 1);
   const targets = rankTargets(servers, level, capacity, intelFor(ns, scale));
-  const { trainers, rest } = train(ns, buildPool(usable, reserve), state.trainers ?? [], xpTarget(servers, level), state.train === false ? 0 : Math.floor(capacity * xpShare({ level, servers })));
+  const { trainers, rest, training } = train(ns, buildPool(usable, reserve), { pids: state.trainers ?? [], threads: state.training ?? 0 }, xpTarget(servers, level), state.train === false ? 0 : Math.floor(capacity * xpShare({ level, servers })));
   // Stanek's Gift counts the largest charge: without threads of its own it would get none once the waves fill the RAM.
   const waiting = JSON.parse(ns.read(CHARGE_FILE) || '[]').length > 0 && !(state.chargers ?? []).some((pid) => ns.isRunning(pid));
   const kept = allocate(rest.filter((slot) => slot.host !== 'home'), waiting ? Math.floor(capacity * SPARE_SHARE) : 0); // chargers run away from home
@@ -201,16 +205,18 @@ export const tick = (ns, state, now) => {
   const clock = (state.clock ?? 0) + (now - (state.at ?? now)) * scale;
   const end = targets.reduce((acc, target) => engage(ns, acc, target, clock), start);
   report(ns, servers, level, targets, end, now);
+  const home = JSON.parse(ns.read(HOME_FILE) || 'null');
+  ns.write(statusFile('specs'), statusText(specRows({ servers, home, training, capacity, busy: capacity - poolSize(end.pool) }), now), 'w');
   const extras = useSpare(ns, [...kept.placed, ...allocate(end.pool, end.owed).rest], state);
-  return { ...state, ...extras, trainers, ready, wave: end.wave, flights: end.flights, tails: end.tails, clock, at: now };
+  return { ...state, ...extras, trainers, training, ready, wave: end.wave, flights: end.flights, tails: end.tails, clock, at: now };
 };
 
 /** @param {NS} ns */
-export async function main(ns) {
+export const main = guarded('manager.js', async (ns) => {
   ns.disableLog('ALL');
   let state = { ready: [], wave: 0, reserve: Number(ns.args[0] ?? HOME_RESERVE), train: ns.args[1] !== 'notrain' };
   while (true) {
     state = tick(ns, state, Date.now());
     await ns.sleep(TICK_MS);
   }
-}
+});

@@ -2,13 +2,14 @@
 // BitNode, the steps to its end, the key figures and the finished runs; below a strip with one dot per
 // script and one tile per module (status files), drawn as bars and figures instead of text.
 // Start: `run dash.js`.
-import { cards, coverBox, covers, record, short, stretch, tailBox } from './lib/dash.js';
+import { cards, coverBox, covers, fraction, record, short, stretch, tailBox } from './lib/dash.js';
 import { tracked, want } from './lib/dashblocks.js';
 import { GAP, ROW, TILE_INNER, columnsOf, el } from './lib/dashdraw.js';
 import { HERO, hero, strip } from './lib/dashhead.js';
 import { pack, scaleFor, settle } from './lib/dashlayout.js';
 import { path, race, scripts, troubles } from './lib/dashtop.js';
 import { view } from './lib/dashviews.js';
+import { guarded } from './lib/guard.js';
 
 const REFRESH_MS = 1000;
 const STALE_MS = 120000;
@@ -19,6 +20,7 @@ const RUNS_FILE = 'data/runs.txt'; // finished BitNodes, from act/destroy.js
 const MARKS_FILE = 'data/marks.txt'; // { [node reset time]: milestones of this BitNode }, from main.js
 const MARGIN = { left: 210, top: 0, right: 340, bottom: 60 }; // sidebar, overview panel and terminal input stay visible
 const SIDEBAR = '.MuiDrawer-paper';
+const RAM_ROW = 'RAM in use';
 const TITLE = 'Dashboard';
 const PIN_MARK = 'data-claude-dash';
 const PIN_STYLE = 'claude-dash-style';
@@ -52,20 +54,25 @@ const nodeLabel = (reset) => {
   return `${reset.currentNode}.${reset.currentNode === 12 ? level : Math.min(3, level)}`;
 };
 
+// The RAM row of the specs card ('1.5/32 TB') or null, see lib/specs.js.
+const ramOf = (all) => all.find((card) => card.name === 'specs')?.rows.find(([label]) => label === RAM_ROW)?.[1] ?? null;
+
 // The samples of this refresh for the sparklines of the top area.
-const samples = (ns) => {
+const samples = (ns, all) => {
   const player = ns.getPlayer();
   return [
     ['top/money', Math.log10(Math.max(1, player.money))],
     ['top/income', Math.log10(Math.max(1, ns.getTotalScriptIncome()[0]))],
     ['top/hacking', player.skills.hacking],
+    ['top/ram', fraction(ramOf(all) ?? '') ?? 0],
   ];
 };
 
-const figures = (ns, lines) => [
+const figures = (ns, lines, all) => [
   { label: 'money', value: `$${short(ns.getPlayer().money)}`, line: lines['top/money'] ?? [] },
   { label: 'income', value: `$${short(ns.getTotalScriptIncome()[0])}/s`, line: lines['top/income'] ?? [] },
   { label: 'hacking', value: String(ns.getPlayer().skills.hacking), line: lines['top/hacking'] ?? [] },
+  { label: `RAM ${ramOf(all) ?? ''}`, value: `${Math.round((fraction(ramOf(all) ?? '') ?? 0) * 100)} %`, line: lines['top/ram'] ?? [] },
   { label: 'augmentations', value: String(ns.getResetInfo().ownedAugs.size), line: [] },
 ];
 
@@ -97,7 +104,7 @@ const topOf = (ns, all, lines) => {
     real: (Date.now() - reset.lastNodeReset) / 60000,
     install: json(ns, CLOCK_FILE)?.minutes ?? null,
     steps: steps(ns, all, marks),
-    figures: figures(ns, lines),
+    figures: figures(ns, lines, all),
     race: race({ runs: json(ns, RUNS_FILE), now: { label: nodeLabel(reset), hours: minutes / 60, marks }, limit: LANES }),
   };
 };
@@ -182,7 +189,7 @@ const frame = (ns, state) => {
     ns.ui.resizeTail(box.width, box.height);
   }
   const views = all.filter((card) => !ABOVE.includes(card.name)).map(view);
-  const lines = record(state.lines, [...samples(ns), ...tracked(views)], HISTORY);
+  const lines = record(state.lines, [...samples(ns, all), ...tracked(views)], HISTORY);
   const zoom = scaleFor(box, CANVAS, ZOOM);
   const inner = { width: box.width / zoom, height: (box.height - TITLE_BAR) / zoom };
   const { groups, columns } = arranged(inner, views, state.groups);
@@ -191,7 +198,7 @@ const frame = (ns, state) => {
 };
 
 /** @param {NS} ns */
-export async function main(ns) {
+export const main = guarded('dash.js', async (ns) => {
   ns.disableLog('ALL');
   ns.ui.openTail();
   ns.atExit(() => {
@@ -204,4 +211,4 @@ export async function main(ns) {
     state = frame(ns, state);
     await ns.sleep(REFRESH_MS * speedOf(ns));
   }
-}
+});

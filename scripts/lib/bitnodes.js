@@ -33,3 +33,6 @@ export const markText = (marks = {}) => Object.entries(marks).map(([name, hour])
 // Dashboard rows for the log, newest first.
 export const runRows = (runs) =>
   runs.length === 0 ? [['runs', 'none finished yet']] : runs.toReversed().map((run) => [`BN${run.node}.${run.level}`, `${run.gameHours.toFixed(1)} h game · ${Math.round(run.realMinutes)} min real${markText(run.marks)}`]);
+
+// reset: ns.getResetInfo(). True until the first install of the BitNode: nothing of the old one is valid yet.
+export const freshNode = (reset) => reset.lastAugReset === reset.lastNodeReset;

@@ -1,10 +1,11 @@
 // One-shot: installs backdoors on the faction servers that are rooted and within hacking level.
 import { routes } from '../lib/net.js';
+import { guarded } from '../lib/guard.js';
 
 const TARGETS = ['CSEC', 'avmnite-02h', 'I.I.I.I', 'run4theh111z', 'fulcrumassets'];
 
 /** @param {NS} ns */
-export async function main(ns) {
+export const main = guarded('act/backdoor.js', async (ns) => {
   const sing = ns.singularity;
   const paths = routes((host) => ns.scan(host));
   const level = ns.getHackingLevel();
@@ -17,4 +18,4 @@ export async function main(ns) {
     await sing.installBackdoor();
     sing.connect('home');
   }
-}
+});

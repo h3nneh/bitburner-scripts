@@ -1,6 +1,7 @@
 // Time compression (exploit): script timers and the game engine run `factor` times faster.
 // Start: `run boost.js [factor]`. Writes the factor to speed.txt for the other scripts.
 import { BOOST_KEY as KEY, aged, chunks, extraMs } from './lib/boost.js';
+import { guarded } from './lib/guard.js';
 
 const SPEED_FILE = 'speed.txt';
 const CYCLE_MS = 200; // one engine cycle
@@ -56,7 +57,7 @@ const dismiss = (g) => {
 };
 
 /** @param {NS} ns */
-export async function main(ns) {
+export const main = guarded('boost.js', async (ns) => {
   ns.disableLog('ALL');
   const g = globalThis;
   const factor = Math.max(1, Number(ns.args[0] ?? DEFAULT_FACTOR));
@@ -72,4 +73,4 @@ export async function main(ns) {
     ns.write('status/boost.txt', JSON.stringify({ at: Date.now(), rows: [['game speed', `x${g[KEY].factor}`]] }), 'w');
     await ns.sleep(STATUS_MS * g[KEY].factor);
   }
-}
+});

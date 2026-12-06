@@ -1,6 +1,7 @@
 // One-shot: gives every sleeve its task and buys cheap sleeve augmentations.
 import { planSleeves, sameTask } from '../lib/sleeves.js';
 import { statusFile, statusText } from '../lib/status.js';
+import { guarded } from '../lib/guard.js';
 
 const GYM = 'Powerhouse Gym';
 const WORK_TYPES = ['hacking', 'field', 'security'];
@@ -36,7 +37,7 @@ const buyAugs = (ns, index, sleeve) => {
 };
 
 /** @param {NS} ns */
-export async function main(ns) {
+export const main = guarded('act/sleeves.js', async (ns) => {
   const factions = JSON.parse(ns.read(REP_FILE) || '[]');
   const jobs = JSON.parse(ns.read(JOBS_FILE) || '[]');
   const companies = [...jobs.slice(1), ...jobs.slice(0, 1)]; // the player takes the first one
@@ -53,4 +54,4 @@ export async function main(ns) {
   const groups = [...new Set(labels)].map((label) => [label, `sleeve ${indexes.filter((i) => labels[i] === label).join(', ')}`]);
   const rows = [...groups, ['strength', sleeves.map((s) => Math.round(s.skills.strength)).join(' ')]];
   ns.write(statusFile('sleeves'), statusText(rows, Date.now()), 'w');
-}
+});

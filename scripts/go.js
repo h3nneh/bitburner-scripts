@@ -1,6 +1,7 @@
 // Daemon: plays IPvGO games in a loop for the faction bonuses.
 import { chooseMove, pickOpponent } from './lib/go.js';
 import { statusFile, statusText } from './lib/status.js';
+import { guarded } from './lib/guard.js';
 
 const SIZE = 7;
 
@@ -23,7 +24,7 @@ const play = async (ns) => {
 };
 
 /** @param {NS} ns */
-export async function main(ns) {
+export const main = guarded('go.js', async (ns) => {
   ns.disableLog('ALL');
   for (let games = 0; ; games += 1) {
     const opponent = games === 0 && ns.go.getCurrentPlayer() !== 'None' ? ns.go.getOpponent() : pickOpponent(ns.go.analysis.getStats());
@@ -32,4 +33,4 @@ export async function main(ns) {
     await play(ns);
     await ns.sleep(1000);
   }
-}
+});

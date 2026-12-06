@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ENDLESS, afterDestroying, milestones, nextBitNode, recordRun, runRows } from './bitnodes.js';
+import { ENDLESS, afterDestroying, milestones, nextBitNode, recordRun, runRows, freshNode } from './bitnodes.js';
 
 const owned = (levels) => new Map(Object.entries(levels).map(([n, level]) => [Number(n), level]));
 
@@ -48,4 +48,9 @@ test('milestones stamps each fact with the game hour at which it first became tr
 test('runRows shows the milestones of a run when it has some', () => {
   const runs = [{ node: 12, level: 6, gameHours: 7, realMinutes: 5, marks: { gang: 2.3, daedalus: 4 } }];
   assert.deepEqual(runRows(runs), [['BN12.6', '7.0 h game · 5 min real · gang 2.3 · daedalus 4']]);
+});
+
+test('freshNode is true until the first install of a BitNode', () => {
+  assert.equal(freshNode({ lastNodeReset: 500, lastAugReset: 500 }), true);
+  assert.equal(freshNode({ lastNodeReset: 500, lastAugReset: 900 }), false);
 });

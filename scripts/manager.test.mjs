@@ -103,7 +103,7 @@ test('tick opens ports with owned programs before nuking', () => {
 
 test('main loops until sleep stops it', async () => {
   const ns = fakeNs({ maxSleeps: 1 });
-  await assert.rejects(main(ns), /stop/);
+  await main(ns); // the fake sleep ends the loop with an exception, which the guard logs
   assert.ok(ns.calls.written[STATUS]);
 });
 

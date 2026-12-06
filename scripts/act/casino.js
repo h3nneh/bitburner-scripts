@@ -3,6 +3,7 @@
 // the handlers of its buttons, because the game ignores scripted clicks. Args: 'force' plays regardless.
 import { HOUSE_LIMIT, afterSpin, candidates, nextNumber, stake, worthPlaying } from '../lib/casino.js';
 import { statusFile, statusText } from '../lib/status.js';
+import { guarded } from '../lib/guard.js';
 
 const CITY = 'Aevum';
 const CASINO = 'Iker Molina Casino';
@@ -73,7 +74,7 @@ const play = async (ns, wheels, spins = 0) => {
 };
 
 /** @param {NS} ns */
-export async function main(ns) {
+export const main = guarded('act/casino.js', async (ns) => {
   const sing = ns.singularity;
   const player = ns.getPlayer();
   const before = winnings(ns);
@@ -94,4 +95,4 @@ export async function main(ns) {
   }
   [...page().querySelectorAll('.MuiListItemButton-root')].find((item) => item.textContent.trim() === 'Terminal')?.click();
   card(ns, [['state', winnings(ns) >= HOUSE_LIMIT ? 'limit reached' : 'stopped early'], ['won since install', ns.format.number(winnings(ns))], ['spins', spins]]);
-}
+});

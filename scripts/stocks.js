@@ -2,6 +2,7 @@
 // Positions are lost on an augmentation install, so `data/liquidate.txt` = 'sell' makes it sell everything.
 import { entries, estimate, exits, holdings, raiseCash, remember, swing, valueOf } from './lib/stocks.js';
 import { statusFile, statusText } from './lib/status.js';
+import { guarded } from './lib/guard.js';
 
 const FLAG = 'data/liquidate.txt';
 const CAPS_FILE = 'data/caps.txt'; // from main.js: short selling needs BitNode 8 or its Source-File at level 2
@@ -60,7 +61,7 @@ const report = (ns, stocks, mode) => {
 };
 
 /** @param {NS} ns */
-export async function main(ns) {
+export const main = guarded('stocks.js', async (ns) => {
   ns.disableLog('ALL');
   let history = {};
   const canShort = JSON.parse(ns.read(CAPS_FILE) || '{}').shorts === true;
@@ -79,4 +80,4 @@ export async function main(ns) {
     report(ns, look(ns, history), selling ? 'sold everything for the install' : ns.stock.has4SDataTixApi() ? 'trading with 4S data' : 'trading on estimates');
     await ns.stock.nextUpdate();
   }
-}
+});
