@@ -7,10 +7,10 @@
 import { STAT_WEIGHTS, gameClock, stocksClear } from '../lib/augs.js';
 import { FAVOR_TO_DONATE, installPlan } from '../lib/handaugs.js';
 import { cityFactionsWanted, due, gift, offersFrom, ownedFrom, playerTask, repNeeds } from '../lib/handplan.js';
-import { stepsFor } from '../lib/hands.js';
+import { free, stepsFor } from '../lib/hands.js';
 import { PROGRAMS, PROGRAM_PRICES, cityToVisit, homeRamCost, invitesToAccept, nextPurchase, worthIt } from '../lib/progress.js';
 import { augList, factionList } from '../lib/reads.js';
-import { carryOut, page, releasePage, takePage, typed } from '../lib/screen.js';
+import { UI_FILE, carryOut, page, releasePage, takePage, typed } from '../lib/screen.js';
 import { statusFile, statusText } from '../lib/status.js';
 import { menuItem } from '../lib/ui.js';
 import { chooseByWorth, chooseFaction } from '../lib/work.js';
@@ -139,6 +139,7 @@ export const main = guarded('hand/turn.js', async (ns) => {
   if (visit) menuItem(page(), 'Terminal')?.click();
   if (dry) return ns.write(DRY_FILE, JSON.stringify({ tasks, factions: world.factions.length, lists: Object.fromEntries(Object.entries(world.lists).map(([name, list]) => [name, list.length])), work: decision.work, task: decision.task.key, city: decision.city, richest: decision.richest, go: decision.verdict.go, state: decision.verdict.state, plan: decision.verdict.plan.map((p) => p.name), pending: decision.verdict.pending, fed: ns.read(INFIL_FILE) }), 'w');
   if (!decision.verdict.go || !stocksSold(ns)) return;
+  if (!visit && !free(ns.read(UI_FILE))) return; // not this script's page: the buyer started last time is at work
   releasePage(ns);
   ns.run(BUYER, 1, JSON.stringify(decision.verdict.plan.map((p) => [p.faction, p.name])), RESTART, decision.richest);
 });
