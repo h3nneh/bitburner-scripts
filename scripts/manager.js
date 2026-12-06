@@ -1,7 +1,7 @@
 // Hack manager: roots what it can, then runs waves of hack/grow/weaken workers
 // from every rooted server against the best targets. Start: `run manager.js [home reserve GB]`.
 import { crawl, routes } from './lib/net.js';
-import { SPACING_MS, THREAD_RAM, allocate, buildPool, jobs, planWave, poolSize, rankTargets, slotsFor, spareSlots, waveSize, waveSpan } from './lib/plan.js';
+import { SPACING_MS, THREAD_RAM, allocate, buildPool, jobs, planWave, poolSize, rankTargets, slotsFor, spareSlots, waveSize, waveSpan, xpTarget } from './lib/plan.js';
 import { statusFile, statusText } from './lib/status.js';
 
 export const STATUS = 'status.txt';
@@ -9,10 +9,12 @@ const WORKERS = { h: 'w/hack.js', g: 'w/grow.js', w: 'w/weaken.js' };
 const MAX_OFFSET_MS = 600000; // longest extra delay for a wave appended behind others
 const REP_WORKER = 'w/rep.js'; // raises the reputation gain of faction work while it runs
 const REP_RAM = 4;
-const REP_PART = 0.5; // share of the idle threads that boost reputation
+const REP_PART = 0.2; // share of the idle threads that boost reputation (the boost grows only with their logarithm)
+const XP_PART = 0.5; // share of the idle threads that weaken a server for hacking experience
+const XP_TAG = 'xp'; // last argument of these workers, tells them apart from the waves
 const CHARGE_WORKER = 'w/charge.js'; // charges one fragment of Stanek's Gift
 const CHARGE_RAM = 2;
-const CHARGE_PART = 0.4;
+const CHARGE_PART = 0.3;
 const CHARGE_FILE = 'data/charge.txt'; // [{ x, y }] fragment roots, from act/stanek.js
 const HOME_RESERVE = 12; // default: the manager itself plus room for ad-hoc scripts
 const RESERVE_CAP = 1280; // home keeps half its RAM for the other modules, up to this
@@ -155,17 +157,19 @@ const spend = (ns, pool, running, extra) => {
   return spareSlots(pool, extra.part, extra.ram).map((slot) => ns.exec(extra.script, slot.host, slot.threads, ...extra.args)).filter((pid) => pid > 0);
 };
 
-// Idle threads boost the reputation gain and charge Stanek's Gift, one fragment per round.
-const useSpare = (ns, pool, state) => {
+// Idle threads earn hacking experience, boost the reputation gain and charge Stanek's Gift, one
+// fragment per round. xp: the server to weaken for experience, or null.
+const useSpare = (ns, pool, state, xp) => {
+  const trainers = xp === null ? [] : spend(ns, pool, state.trainers ?? [], { script: WORKERS.w, ram: THREAD_RAM, part: XP_PART, args: [xp, 0, XP_TAG] });
   const boosters = spend(ns, pool, state.boosters ?? [], { script: REP_WORKER, ram: REP_RAM, part: REP_PART, args: [] });
   const roots = JSON.parse(ns.read(CHARGE_FILE) || '[]');
   const turn = state.turn ?? 0;
   const before = state.chargers ?? [];
-  if (roots.length === 0) return { boosters, chargers: before, turn };
+  if (roots.length === 0) return { trainers, boosters, chargers: before, turn };
   const root = roots[turn % roots.length];
   const chargers = spend(ns, pool, before, { script: CHARGE_WORKER, ram: CHARGE_RAM, part: CHARGE_PART, args: [root.x, root.y] });
   const fresh = chargers.some((pid) => !before.includes(pid));
-  return { boosters, chargers, turn: fresh ? turn + 1 : turn };
+  return { trainers, boosters, chargers, turn: fresh ? turn + 1 : turn };
 };
 
 export const tick = (ns, state, now) => {
@@ -185,7 +189,7 @@ export const tick = (ns, state, now) => {
   const clock = (state.clock ?? 0) + (now - (state.at ?? now)) * scale;
   const end = targets.reduce((acc, target) => engage(ns, acc, target, clock), start);
   report(ns, servers, level, targets, end, now);
-  const extras = useSpare(ns, allocate(end.pool, end.owed).rest, state);
+  const extras = useSpare(ns, allocate(end.pool, end.owed).rest, state, xpTarget(servers, level));
   return { ...state, ...extras, ready, wave: end.wave, flights: end.flights, tails: end.tails, clock, at: now };
 };
 

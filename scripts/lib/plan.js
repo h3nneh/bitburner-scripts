@@ -158,3 +158,11 @@ export const spareSlots = (pool, part, ram) =>
     .filter((slot) => slot.host !== 'home')
     .map((slot) => ({ host: slot.host, threads: Math.floor((slot.threads * THREAD_RAM * part) / ram) }))
     .filter((slot) => slot.threads > 0);
+
+// The server to weaken for hacking experience: experience per thread grows with the security of a
+// server, the time with its required level times its security. servers: [{ host, root, reqHack, minSec }].
+export const xpTarget = (servers, level) => {
+  const perSecond = (s) => (3 + 0.9 * s.minSec) / (2.5 * s.reqHack * s.minSec + 500);
+  const open = servers.filter((s) => s.root && s.host !== 'home' && s.reqHack <= level);
+  return open.reduce((best, s) => (best === null || perSecond(s) > perSecond(best) ? s : best), null)?.host ?? null;
+};

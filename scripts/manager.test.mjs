@@ -160,6 +160,7 @@ test('tick ignores hacknet servers, which reject the hacking functions', () => {
 
 test('tick spends idle threads away from home on the reputation boost, once at a time', () => {
   const ns = fakeNs({ files: ['BruteSSH.exe'], level: 1 });
+  ns.servers.CSEC.maxRam = 4096; // more than the waves use: the boost gets a fifth of the rest
   const first = tick(ns, { ready: [], wave: 0 }, 1000);
   assert.ok(ns.calls.rep.length > 0);
   assert.ok(ns.calls.rep.every(([, host, threads]) => host !== 'home' && threads > 0));
@@ -193,4 +194,16 @@ test('tick charges the listed Stanek fragments in turn with idle threads', () =>
   const second = tick(ns, first, 2000);
   assert.deepEqual(ns.calls.charge.at(-1).slice(3), [3, 1]);
   assert.equal(second.turn, 2);
+});
+
+test('tick weakens a server for hacking experience with idle threads, once at a time', () => {
+  const ns = fakeNs({ files: ['BruteSSH.exe'], level: 1 });
+  const isXp = (args) => args[0] === 'w/weaken.js' && args[5] === 'xp';
+  const first = tick(ns, { ready: [], wave: 0 }, 1000);
+  const started = ns.calls.exec.filter(isXp);
+  assert.ok(started.length > 0);
+  assert.ok(started.every(([, host, threads]) => host !== 'home' && threads > 0));
+  assert.equal(first.trainers.length, started.length);
+  tick(ns, first, 2000);
+  assert.equal(ns.calls.exec.filter(isXp).length, started.length);
 });

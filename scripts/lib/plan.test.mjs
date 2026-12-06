@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SPACING_MS, STEP_MS, jobs, slotsFor, waveSpan, spareSlots, allocate, appraise, buildPool, delays, planWave, poolSize, rankTargets, score, waveSize } from './plan.js';
+import { SPACING_MS, STEP_MS, jobs, slotsFor, waveSpan, spareSlots, allocate, appraise, buildPool, delays, planWave, poolSize, rankTargets, score, waveSize, xpTarget } from './plan.js';
 
 const server = (over = {}) => ({
   host: 'x', root: true, maxRam: 16, usedRam: 0, maxMoney: 1e6, money: 1e6, sec: 5, minSec: 5, reqHack: 1, ports: 0, ...over,
@@ -195,4 +195,12 @@ test('spareSlots turns a part of the free threads into threads of a bigger scrip
   const pool = [{ host: 'home', threads: 100 }, { host: 'a', threads: 16 }, { host: 'b', threads: 3 }];
   assert.deepEqual(spareSlots(pool, 0.5, 4), [{ host: 'a', threads: 3 }]);
   assert.deepEqual(spareSlots(pool, 1, 4), [{ host: 'a', threads: 7 }, { host: 'b', threads: 1 }]);
+});
+
+test('xpTarget takes the rooted server whose weakening brings most experience per second', () => {
+  const server = (host, reqHack, minSec, root = true) => ({ host, reqHack, minSec, root });
+  const servers = [server('home', 1, 1), server('n00dles', 1, 1), server('joesguns', 10, 5), server('max-hardware', 80, 5), server('ecorp', 1200, 33), server('locked', 5, 5, false)];
+  assert.equal(xpTarget(servers, 500), 'joesguns');
+  assert.equal(xpTarget(servers, 5), 'n00dles');
+  assert.equal(xpTarget([server('home', 1, 1)], 500), null);
 });
