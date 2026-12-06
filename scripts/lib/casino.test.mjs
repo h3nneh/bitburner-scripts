@@ -46,7 +46,7 @@ test('candidates covers every millisecond in which the wheel may have been creat
 
 test('stake bets big only on a known wheel and never more than the table allows', () => {
   assert.equal(stake({ money: 1e12, sure: true }), 1e7);
-  assert.equal(stake({ money: 1000, sure: true }), 500);
+  assert.equal(stake({ money: 1000, sure: true }), 250);
   assert.equal(stake({ money: 1000, sure: false }), 20);
   assert.equal(stake({ money: 10, sure: false }), 1);
 });

@@ -12,6 +12,9 @@ const MAX_POLLS = 200;
 const MAX_SPINS = 120;
 const SEED_SLACK_MS = 2;
 const LAST_NUMBER = '36'; // a button only the roulette table has
+const UI_FILE = 'data/ui.txt'; // tells infil.js to keep off the game's page
+const UI_WAIT_MS = 1000; // game time for infil.js to notice
+const SHORT = -1; // answer of a spin that was not played for lack of money
 const TABLES = 3; // how often a fresh table is tried when the wheel cannot be identified
 
 const page = () => globalThis['doc' + 'ument'];
@@ -42,12 +45,14 @@ const opened = async () => {
   return table() === null ? null : candidates(before - SEED_SLACK_MS, after + SEED_SLACK_MS);
 };
 
-// Bets `amount` on `number` and returns the number that came up, or null when the table did not answer.
+// Bets `amount` on `number` and returns the number that came up, SHORT when the money was gone, or
+// null when the table did not answer.
 const spin = async (ns, number, amount) => {
   const view = table();
   if (view === null) return null;
   propsOf(view.input).onChange({ target: { value: String(amount) } });
   await drawn();
+  if (ns.getServerMoneyAvailable('home') < amount) return SHORT; // spent by another script meanwhile: the game would answer with a dialog
   propsOf(buttonWith(String(number))).onClick({ isTrusted: true });
   await drawn();
   await ns.sleep(SPIN_MS);
@@ -63,6 +68,7 @@ const play = async (ns, wheels, spins = 0) => {
   const sure = wheels.every((state) => nextNumber(state) === number);
   const shown = await spin(ns, number, stake({ money: ns.getServerMoneyAvailable('home'), sure }));
   if (shown === null) return spins;
+  if (shown === SHORT) return play(ns, wheels, spins + 1);
   return play(ns, wheels.map((state) => afterSpin(state, number, shown)).filter((state) => state !== null), spins + 1);
 };
 
@@ -74,6 +80,9 @@ export async function main(ns) {
   if (ns.args[0] !== 'force' && !worthPlaying({ won: before, money: player.money, inCity: player.city === CITY })) {
     return card(ns, [['state', before >= HOUSE_LIMIT ? 'limit reached' : 'not needed'], ['won since install', ns.format.number(before)]]);
   }
+  ns.write(UI_FILE, 'casino', 'w');
+  ns.atExit(() => ns.write(UI_FILE, '', 'w'));
+  await ns.sleep(UI_WAIT_MS);
   if (player.city !== CITY && !sing.travelToCity(CITY)) return card(ns, [['state', `cannot travel to ${CITY}`]]);
   if (!sing.goToLocation(CASINO)) return card(ns, [['state', `cannot enter ${CASINO}`]]);
   await drawn();

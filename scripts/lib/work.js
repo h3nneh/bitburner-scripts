@@ -19,3 +19,7 @@ export const chooseFaction = (factions, excluded = [], collect = false) => {
   const open = factions.filter((f) => !NO_WORK.includes(f.name) && !excluded.includes(f.name) && missingRep(f) > 0);
   return open.find((f) => f.name === FIRST) ?? open.toSorted((a, b) => need(a) - need(b))[0] ?? null;
 };
+
+// Whether the player should work for the chosen faction. Infiltrations bring reputation many times
+// faster than faction work, so until the gang exists the player's time goes into karma instead.
+export const worthWorking = ({ choice, karmaDone, infiltrating }) => choice !== null && (!infiltrating || karmaDone || choice.name === FIRST);

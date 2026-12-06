@@ -32,6 +32,10 @@ augmentation install or a destroyed BitNode.
   later runs, finally BitNode 12 over and over.
 - Logs the game time of every finished BitNode with its milestones (`data/runs.txt`), the figure
   this suite optimises.
+- Infiltrates companies around the clock and trades the loot for the reputation the next
+  augmentation needs (`infil.js`; the minigames are solved from the state of the game's own
+  infiltration object). Under time compression the market of the infiltrations is aged in game
+  time as well (`boost.js`), so a game second is worth the same at every speed.
 - Wins the casino's ten billion at roulette after every reset while that money still matters
   (`act/casino.js`, exploit: the wheel is predictable).
 
@@ -40,7 +44,7 @@ augmentation install or a destroyed BitNode.
 - Without Singularity (Source-File 4 or BitNode 4) only the hacking, stock, hacknet, contract and
   Go parts run; factions, augmentations and the BitNode end then need the player.
 - No RAM dodging yet: the one-shot actions need tens of GB with Source-File 4.3 and far more below.
-- Not built: darknet, infiltration. The corporation runs but is not tuned.
+- Not built: darknet. The corporation runs but is not tuned.
 
 ## Development
 

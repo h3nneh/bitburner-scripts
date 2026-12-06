@@ -2,13 +2,15 @@
 import { NFG } from '../lib/augs.js';
 import { statusFile, statusText } from '../lib/status.js';
 import { idleTask, sameTask } from '../lib/sleeves.js';
-import { chooseFaction, missingRep, nextRep } from '../lib/work.js';
+import { chooseFaction, missingRep, nextRep, worthWorking } from '../lib/work.js';
 
 const WORK_TYPES = ['hacking', 'field', 'security'];
 const GYM = 'Powerhouse Gym';
 const REP_FILE = 'data/rep.txt'; // factions that still need reputation, for the sleeves
 const MISSING_FILE = 'data/missing.txt'; // missing reputation per faction, for the corporation's bribes
 const INSTALL_FILE = 'data/install.txt'; // 'collect' while the number of augmentations counts, from act/augs.js
+const INFIL_FILE = 'data/infil.txt'; // faction that gets the reputation of the infiltrations (infil.js)
+const INFIL_SCRIPT = 'infil.js';
 const FOCUS = false;
 
 const gangFaction = (ns) => (ns.gang.inGang() ? [ns.gang.getGangInformation().faction] : []);
@@ -52,12 +54,13 @@ export async function main(ns) {
   // Without the Simulacrum Bladeburner needs the player: it gets them once the gang supplies the augmentations.
   const grafting = current?.type === 'GRAFTING'; // act/graft.js started it; it must not be interrupted
   const handOver = grafting || (blade && !simulacrum && karmaDone && (choice === null || ns.gang.inGang()));
-  const working = !handOver && choice !== null && workFor(ns, choice.name, current);
+  const working = !handOver && worthWorking({ choice, karmaDone, infiltrating: ns.isRunning(INFIL_SCRIPT, 'home') }) && workFor(ns, choice.name, current);
   const label = working ? `faction work for ${choice.name}` : grafting ? `grafting ${current.augmentation}` : handOver ? 'bladeburner' : idle(ns, current, karmaDone);
   ns.write(PLAYER_FILE, (handOver && !grafting) || (blade && simulacrum) ? 'free' : 'busy', 'w');
   const taken = working ? choice.name : undefined;
   const others = factions.filter((f) => f.name !== taken && chooseFaction([f], excluded) !== null).toSorted((a, b) => need(a) - need(b));
   ns.write(REP_FILE, JSON.stringify(others.map((f) => f.name)), 'w');
+  ns.write(INFIL_FILE, chooseFaction(factions, excluded, true)?.name ?? '', 'w');
   ns.write(MISSING_FILE, JSON.stringify(factions.filter((f) => !excluded.includes(f.name)).map((f) => ({ name: f.name, missing: missingRep(f) }))), 'w');
   const rows = [['player', label], ['karma', Math.round(ns.heart.break())], ...factions.filter((f) => missingRep(f) > 0).toSorted((a, b) => missingRep(a) - missingRep(b)).map((f) => [f.name, `${Math.round(f.rep)} rep, ${Math.round(missingRep(f))} missing`])];
   ns.write(statusFile('work'), statusText(rows, Date.now()), 'w');

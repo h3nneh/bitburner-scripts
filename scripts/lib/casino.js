@@ -35,8 +35,9 @@ export const afterSpin = (state, bet, shown) => {
 // One wheel per millisecond between the two time stamps taken around opening the table.
 export const candidates = (fromMs, toMs) => Array.from({ length: toMs - fromMs + 1 }, (_, i) => wheel(fromMs + i));
 
-// How much to bet: half of the money on a known wheel, a small probe while several wheels are possible.
-export const stake = ({ money, sure }) => Math.max(1, Math.min(TABLE_MAX, Math.floor(money * (sure ? 0.5 : 0.02))));
+// How much to bet: a quarter of the money on a known wheel (other scripts spend money meanwhile), a
+// small probe while several wheels are possible.
+export const stake = ({ money, sure }) => Math.max(1, Math.min(TABLE_MAX, Math.floor(money * (sure ? 0.25 : 0.02))));
 
 // won: casino winnings since the last install; inCity: already in the city of the casino.
 export const worthPlaying = ({ won, money, inCity }) => won < HOUSE_LIMIT && money < ENOUGH && money >= (inCity ? MIN_MONEY : TRAVEL + MIN_MONEY);

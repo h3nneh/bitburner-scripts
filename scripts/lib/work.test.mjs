@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chooseFaction, missingRep, nextRep } from './work.js';
+import { chooseFaction, missingRep, nextRep, worthWorking } from './work.js';
 
 const faction = (name, rep, goals) => ({ name, rep, goals });
 
@@ -37,4 +37,13 @@ test('chooseFaction collects the cheapest next augmentation while the number of 
   const factions = [faction('deep', 0, [5000, 6000]), faction('quick', 9000, [10000, 1e6])];
   assert.equal(chooseFaction(factions).name, 'deep');
   assert.equal(chooseFaction(factions, [], true).name, 'quick');
+});
+
+test('worthWorking leaves the reputation to the infiltrations while the player can earn karma instead', () => {
+  const some = faction('a', 0, [100]);
+  assert.equal(worthWorking({ choice: some, karmaDone: false, infiltrating: false }), true);
+  assert.equal(worthWorking({ choice: some, karmaDone: false, infiltrating: true }), false);
+  assert.equal(worthWorking({ choice: some, karmaDone: true, infiltrating: true }), true);
+  assert.equal(worthWorking({ choice: faction('Daedalus', 0, [100]), karmaDone: false, infiltrating: true }), true);
+  assert.equal(worthWorking({ choice: null, karmaDone: true, infiltrating: false }), false);
 });

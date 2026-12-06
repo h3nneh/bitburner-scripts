@@ -1,31 +1,44 @@
 // Time compression (exploit): script timers and the game engine run `factor` times faster.
 // Start: `run boost.js [factor]`. Writes the factor to speed.txt for the other scripts.
-import { chunks } from './lib/boost.js';
+import { BOOST_KEY as KEY, aged, chunks, extraMs } from './lib/boost.js';
 
-const KEY = '__claudeBoost2';
 const SPEED_FILE = 'speed.txt';
 const CYCLE_MS = 200; // one engine cycle
 const TICK_MS = 20; // real time between two rounds of extra engine updates
 const CHUNK = 5; // cycles per engine update, see lib/boost.js
 const DEFAULT_FACTOR = 10;
 const STATUS_MS = 30000;
-const DIALOGS = ['You slowly drift to sleep', 'Source-File ']; // after an install and after a destroyed BitNode
+const DIALOGS = ['You slowly drift to sleep', 'Source-File ', 'You do not have enough money.']; // after an install, a destroyed BitNode, a casino bet that came too late
 
-const findEngine = (g) => {
+const MARKET = 'lastChangeTimestamp'; // field of the market state of the infiltrations
+
+// The game's own modules that mention `word`, loaded.
+const modulesWith = (g, word) => {
   const holder = {};
   g.webpackChunkbitburner.push([[Symbol('boost')], {}, (req) => { holder.req = req; }]);
-  const id = Object.keys(holder.req.m).find((key) => Function.prototype.toString.call(holder.req.m[key]).includes('updateGame'));
-  return Object.values(holder.req(id)).find((value) => typeof value?.updateGame === 'function');
+  return Object.keys(holder.req.m).filter((key) => Function.prototype.toString.call(holder.req.m[key]).includes(word)).map((key) => holder.req(key));
+};
+
+const findEngine = (g) => modulesWith(g, 'updateGame').flatMap((exported) => Object.values(exported)).find((value) => typeof value?.updateGame === 'function');
+const findMarkets = (g) => modulesWith(g, MARKET).flatMap((exported) => Object.values(exported)).filter((value) => typeof value?.[MARKET] === 'number' && 'floors' in value);
+
+// The market of the infiltrations and the start of a running one are measured against the real clock:
+// they move back by the game time that was added. This has to change the game's own objects.
+const age = (state, extra) => {
+  state.markets.forEach((market) => { market[MARKET] = aged(market[MARKET], extra); });
+  if (state.running) state.running.gameStartTimestamp = aged(state.running.gameStartTimestamp, extra);
 };
 
 // Installs the patches once per page load; later starts only change the factor.
 const install = (g) => {
-  const state = { factor: 1, timeout: g.setTimeout, last: Date.now(), owed: 0, engine: findEngine(g) };
+  const state = { factor: 1, timeout: g.setTimeout, last: Date.now(), owed: 0, engine: findEngine(g), markets: [...new Set(findMarkets(g))], running: null };
   g.setTimeout = (fn, ms, ...rest) => state.timeout.call(g, fn, (ms ?? 0) / state.factor, ...rest);
   g.setInterval(() => {
     const now = Date.now();
-    state.owed += ((now - state.last) / CYCLE_MS) * (state.factor - 1);
+    const extra = extraMs(now - state.last, state.factor);
+    state.owed += extra / CYCLE_MS;
     state.last = now;
+    age(state, extra);
     const cycles = Math.floor(state.owed);
     if (cycles < 1) return;
     state.owed -= cycles;
