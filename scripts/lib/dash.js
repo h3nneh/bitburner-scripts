@@ -1,7 +1,8 @@
 // Pure helpers for the dashboard. No ns calls in here.
 import { parseStatus } from './status.js';
 
-const ORDER = ['runs', 'main', 'hack', 'work', 'augs', 'graft', 'fleet', 'sleeves', 'gang', 'stocks', 'hacknet', 'corp', 'company', 'bladeburner', 'contracts', 'stanek', 'go', 'boost'];
+// The suite itself first, then what earns money, what earns progress, and the side activities.
+const ORDER = ['main', 'runs', 'boost', 'hack', 'fleet', 'stocks', 'corp', 'hacknet', 'gang', 'work', 'company', 'augs', 'graft', 'sleeves', 'bladeburner', 'go', 'stanek', 'contracts'];
 const UNITS = [[1e15, 'q'], [1e12, 't'], [1e9, 'b'], [1e6, 'm'], [1e3, 'k']];
 
 const rank = (name) => (ORDER.includes(name) ? ORDER.indexOf(name) : ORDER.length);
@@ -14,24 +15,43 @@ export const cards = (files, now, staleMs) =>
     .map(({ name, data }) => ({ name, age: Math.round((now - data.at) / 1000), stale: now - data.at > staleMs, rows: data.rows }))
     .toSorted((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
 
+// Three significant digits and a unit: 193730 -> '194k'.
 export const short = (value) => {
-  const unit = UNITS.find(([size]) => Math.abs(value) >= size);
-  if (unit === undefined) return String(Math.round(value * 100) / 100);
-  return `${(value / unit[0]).toFixed(2)}${unit[1]}`;
+  const rounded = Number(Number(value).toPrecision(3));
+  const unit = UNITS.find(([size]) => Math.abs(rounded) >= size);
+  return unit === undefined ? String(rounded) : `${Number((rounded / unit[0]).toPrecision(3))}${unit[1]}`;
 };
-
-// At most `limit` rows; the last one then says how many are hidden.
-export const clip = (rows, limit) => (rows.length <= limit ? rows : [...rows.slice(0, limit - 1), ['…', `${rows.length - limit + 1} more`]]);
 
 const SCALE = { '': 1, k: 1e3, m: 1e6, b: 1e9, t: 1e12, q: 1e15 };
 const N = '(\\d+(?:\\.\\d+)?)([kmbtq]?)';
-const amount = (match, at) => Number(match[at]) * SCALE[match[at + 1]];
+const scaled = (match, at) => Number(match[at]) * SCALE[match[at + 1]];
+const PLAIN = new RegExp(`^(-?)${N}$`);
+
+// The number that a value like 12, '4.452b' or '40 m' stands for, or null.
+export const amount = (value) => {
+  if (typeof value === 'number') return value;
+  const match = String(value).replace(/^(-?[\d.]+) (?=[kmbtq]$)/, '$1').match(PLAIN);
+  return match === null ? null : (match[1] === '-' ? -1 : 1) * scaled(match, 2);
+};
+
+// Numbers (with or without unit) in their short form, everything else as text.
+export const tidy = (value) => {
+  const found = typeof value === 'boolean' ? null : amount(value ?? '');
+  return found === null || value === '' ? String(value ?? '') : short(found);
+};
+
+// Game minutes as '45 min' or '17.3 h'.
+export const span = (minutes) => {
+  if (typeof minutes !== 'number' || !Number.isFinite(minutes)) return '-';
+  return minutes < 60 ? `${Math.round(minutes)} min` : `${(minutes / 60).toFixed(1)} h`;
+};
+
 // [pattern, part, whole]: the shapes in which the modules report progress.
 const SHARES = [
-  [new RegExp(`^${N} \\+ ${N} of ${N}`), (m) => amount(m, 1) + amount(m, 3), (m) => amount(m, 5)],
-  [new RegExp(`^${N} ?%`), (m) => amount(m, 1), () => 100],
-  [new RegExp(`^${N} ?(?:/|of) ?${N}`), (m) => amount(m, 1), (m) => amount(m, 3)],
-  [new RegExp(`^${N} rep, ${N} missing`), (m) => amount(m, 1), (m) => amount(m, 1) + amount(m, 3)],
+  [new RegExp(`^${N} \\+ ${N} of ${N}`), (m) => scaled(m, 1) + scaled(m, 3), (m) => scaled(m, 5)],
+  [new RegExp(`^${N} ?%`), (m) => scaled(m, 1), () => 100],
+  [new RegExp(`^${N} ?(?:/|of) ?${N}`), (m) => scaled(m, 1), (m) => scaled(m, 3)],
+  [new RegExp(`^${N} rep, ${N} missing`), (m) => scaled(m, 1), (m) => scaled(m, 1) + scaled(m, 3)],
 ];
 
 // The share (0..1) that a status value expresses ('93/93', '55 % money', '300 rep, 100 missing'), or null.
@@ -51,22 +71,6 @@ const TONES = [
 // 'good', 'warn' or 'bad' for values that report a state, otherwise null.
 export const tone = (value) => TONES.find(([, pattern]) => pattern.test(String(value)))?.[0] ?? null;
 
-// Long comma-separated lists shrink to their first `limit` entries plus a count.
-export const brief = (value, limit) => {
-  const parts = String(value).split(', ');
-  return parts.length <= limit ? String(value) : `${parts.slice(0, limit).join(', ')} +${parts.length - limit}`;
-};
-
-const MIN_ROWS = 3;
-
-// How many columns of cards fit the window and how many rows each card may show so that all fit.
-// reserved: height used above the cards; extra: padding, border and gap of one card (the title is one row).
-export const layout = ({ width, height, count, cardWidth, rowHeight, reserved, extra }) => {
-  const columns = Math.max(1, Math.floor(width / cardWidth));
-  const bands = Math.max(1, Math.ceil(count / columns));
-  return { columns, maxRows: Math.max(MIN_ROWS, Math.floor(((height - reserved) / bands - extra) / rowHeight) - 1) };
-};
-
 // Position and size of the dashboard inside the game window: [width, height] minus the margins.
 export const tailBox = ([width, height], margin, [minWidth, minHeight]) => ({
   x: margin.left,
@@ -77,6 +81,9 @@ export const tailBox = ([width, height], margin, [minWidth, minHeight]) => ({
 
 // History for the sparklines: the newest `limit` values.
 export const sample = (history, value, limit) => [...history, value].slice(-limit);
+
+// Adds one sample per [name, value] entry to the histories { name: [values] }; other series stay as they are.
+export const record = (histories, entries, limit) => entries.reduce((acc, [name, value]) => ({ ...acc, [name]: sample(acc[name] ?? [], value, limit) }), histories);
 
 // SVG polyline points for a sparkline of the given size ('' while there is no line to draw).
 export const trend = (values, width, height) => {

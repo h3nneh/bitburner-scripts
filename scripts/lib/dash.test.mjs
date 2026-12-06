@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cards, clip, short, brief, fraction, layout, sample, tailBox, tone, trend } from './dash.js';
+import { amount, cards, fraction, record, sample, short, span, tailBox, tidy, tone, trend } from './dash.js';
 
 test('cards orders known modules first, marks stale ones and skips broken files', () => {
   const files = {
@@ -11,25 +11,53 @@ test('cards orders known modules first, marks stale ones and skips broken files'
   };
   const list = cards(files, 10000, 5000);
   assert.deepEqual(list.map((c) => c.name), ['main', 'hack', 'zeta']);
+  assert.deepEqual(cards({ 'status/go.txt': files['status/main.txt'], 'status/work.txt': files['status/main.txt'], 'status/stocks.txt': files['status/main.txt'] }, 10000, 5000).map((c) => c.name), ['stocks', 'work', 'go']);
   assert.deepEqual(list[1], { name: 'hack', age: 9, stale: true, rows: [['b', 2]] });
   assert.equal(list[2].stale, false);
 });
 
-test('short formats numbers compactly', () => {
+test('short formats numbers with three significant digits', () => {
   assert.equal(short(999), '999');
-  assert.equal(short(1500), '1.50k');
-  assert.equal(short(2.5e6), '2.50m');
-  assert.equal(short(3e9), '3.00b');
-  assert.equal(short(4e12), '4.00t');
-  assert.equal(short(5e15), '5.00q');
-  assert.equal(short(-1500), '-1.50k');
+  assert.equal(short(1500), '1.5k');
+  assert.equal(short(193730), '194k');
+  assert.equal(short(2.5e6), '2.5m');
+  assert.equal(short(3e9), '3b');
+  assert.equal(short(245.43e12), '245t');
+  assert.equal(short(5e15), '5q');
+  assert.equal(short(-1500), '-1.5k');
+  assert.equal(short(999950), '1m');
+  assert.equal(short(5.316), '5.32');
   assert.equal(short(0.5), '0.5');
+  assert.equal(short(0), '0');
 });
 
-test('clip shortens long cards and says how much is hidden', () => {
-  const rows = Array.from({ length: 12 }, (_, i) => [`row ${i}`, i]);
-  assert.deepEqual(clip(rows.slice(0, 3), 8), rows.slice(0, 3));
-  assert.deepEqual(clip(rows, 8), [...rows.slice(0, 7), ['…', '5 more']]);
+test('amount reads numbers with a unit and tidy shortens what is a number', () => {
+  assert.equal(amount('4.452b'), 4.452e9);
+  assert.equal(amount('-14.797k'), -14797);
+  assert.equal(amount('40 m'), 40e6);
+  assert.equal(amount(12), 12);
+  assert.equal(amount('megacorp'), null);
+  assert.equal(amount('12/12'), null);
+  assert.equal(tidy(193730), '194k');
+  assert.equal(tidy('104.857k'), '105k');
+  assert.equal(tidy('x100'), 'x100');
+  assert.equal(tidy('12/12'), '12/12');
+  assert.equal(tidy(null), '');
+});
+
+test('span shows game minutes as minutes or hours', () => {
+  assert.equal(span(0), '0 min');
+  assert.equal(span(59.6), '60 min');
+  assert.equal(span(90), '1.5 h');
+  assert.equal(span(1036.8), '17.3 h');
+  assert.equal(span(null), '-');
+});
+
+test('record appends one sample per series and keeps the others', () => {
+  const before = { a: [1, 2], b: [9] };
+  const after = record(before, [['a', 3], ['c', 7]], 2);
+  assert.deepEqual(after, { a: [2, 3], b: [9], c: [7] });
+  assert.deepEqual(before, { a: [1, 2], b: [9] });
 });
 
 test('fraction reads the share that a status value expresses', () => {
@@ -58,18 +86,6 @@ test('tone classifies status words', () => {
   assert.equal(tone('missing'), 'bad');
   assert.equal(tone('megacorp'), null);
   assert.equal(tone(12), null);
-});
-
-test('brief shortens long lists and leaves short values alone', () => {
-  assert.equal(brief('a, b', 3), 'a, b');
-  assert.equal(brief('alpha, beta, gamma, delta, epsilon', 2), 'alpha, beta +3');
-  assert.equal(brief(7, 2), '7');
-});
-
-test('layout fits columns and rows per card to the window', () => {
-  assert.deepEqual(layout({ width: 1000, height: 600, count: 8, cardWidth: 250, rowHeight: 20, reserved: 100, extra: 20 }), { columns: 4, maxRows: 10 });
-  assert.deepEqual(layout({ width: 500, height: 600, count: 8, cardWidth: 250, rowHeight: 20, reserved: 100, extra: 20 }), { columns: 2, maxRows: 4 });
-  assert.deepEqual(layout({ width: 100, height: 100, count: 20, cardWidth: 250, rowHeight: 20, reserved: 100, extra: 20 }), { columns: 1, maxRows: 3 });
 });
 
 test('tailBox keeps the margins of the game window and a minimum size', () => {
