@@ -104,3 +104,9 @@ test('addBribed sums the bribed reputation of one BitNode', () => {
   assert.deepEqual(addBribed({ reset: 7, rep: 100 }, 7, 50), { reset: 7, rep: 150 });
   assert.deepEqual(addBribed({ reset: 6, rep: 100 }, 7, 0), { reset: 7, rep: 0 });
 });
+
+test('typicalHours leaves out runs marked as distorted (experiments, rehearsals)', () => {
+  const runs = [{ node: 12, gameHours: 19 }, { node: 12, gameHours: 34, distorted: true }, { node: 12, gameHours: 30, distorted: true }, { node: 12, gameHours: 17 }];
+  assert.equal(typicalHours(runs, 12), 18);
+  assert.equal(typicalHours([{ node: 12, gameHours: 34, distorted: true }], 12), null);
+});

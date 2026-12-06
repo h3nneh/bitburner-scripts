@@ -78,9 +78,10 @@ const median = (values) => {
   return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 };
 
-// runs: [{ node, gameHours }], oldest first (data/runs.txt). Median game hours of the last runs of `node`, null without any.
+// runs: [{ node, gameHours, distorted? }], oldest first (data/runs.txt). Median game hours of the last
+// runs of `node` that were not marked as distorted (experiments, rehearsals), null without any.
 export const typicalHours = (runs, node, count = RECENT_RUNS) => {
-  const hours = runs.filter((r) => r.node === node).slice(-count).map((r) => r.gameHours);
+  const hours = runs.filter((r) => r.node === node && !r.distorted).slice(-count).map((r) => r.gameHours);
   return hours.length === 0 ? null : median(hours);
 };
 
