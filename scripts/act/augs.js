@@ -96,7 +96,8 @@ export const main = guarded('act/augs.js', async (ns) => {
   const gain = batch.hacking;
   const lift = liftOf(ns, batch.stats);
   const detour = statDetour({ offers, owned, planned: names, closed: [ns.read(GANG_FILE), DAEDALUS, ...NO_WORK] }); // Daedalus' own reputation is what the detour saves
-  const detouring = detours({ daedalus, levels: detour.levels, lift, reached: liftOf(ns, batch.stats + detour.gain), level: ns.getHackingLevel(), installed, required });
+  const reached = liftOf(ns, batch.stats + detour.gain);
+  const detouring = detours({ daedalus, levels: detour.levels, lift, reached, level: ns.getHackingLevel(), installed, required });
   ns.write(DETOUR_FILE, detouring ? JSON.stringify(detour.levels) : '', 'w');
   const near = pendingAugs({ offers, owned, planned: names, fed: ns.read(FED_FILE) });
   const money = ns.getServerMoneyAvailable('home');
@@ -110,7 +111,7 @@ export const main = guarded('act/augs.js', async (ns) => {
   ns.write(INSTALL_FILE, state, 'w');
   const favor = daedalus.joined ? [['Daedalus favor', `${Math.floor(daedalus.favor)} + ${Math.floor(daedalus.favorGain)} of ${Math.ceil(daedalus.favorNeeded)}`]] : [];
   const lifted = daedalus.joined ? [['infiltration with this batch', `${Math.round(lift.now)} -> ${Math.round(lift.then)} reputation per second`]] : [];
-  const rows = [['installed', installed], ['queued', queued.length], ['affordable now', plan.map((p) => p.name).join(', ') || '-'], ['minutes since install', Math.round(minutes)], ...favor, ...lifted, ...(detouring ? [['stats first', Object.entries(detour.levels).map(([faction, rep]) => `${faction} ${ns.format.number(rep)}`).join(', ')]] : []), ...(pending.length > 0 ? [['waiting for', pending.join(', ')]] : []), ['batch', `hacking +${Math.round((Math.exp(gain) - 1) * 100)} %, wants +${Math.round((Math.exp(MIN_GAIN) - 1) * 100)} %`], ['installing', go ? 'yes' : state === 'hold' ? 'no: earning Daedalus reputation' : state === 'collect' ? `no: collecting ${installed + counted.length}/${required}` : 'no']];
+  const rows = [['installed', installed], ['queued', queued.length], ['affordable now', plan.map((p) => p.name).join(', ') || '-'], ['minutes since install', Math.round(minutes)], ...favor, ...lifted, ...(daedalus.joined && Object.keys(detour.levels).length > 0 ? [[detouring ? 'stats first' : 'stats in reach', `${Math.round(reached.then)} rep/s with ${Object.entries(detour.levels).map(([faction, rep]) => `${faction} ${ns.format.number(rep)}`).join(', ')}`]] : []), ...(pending.length > 0 ? [['waiting for', pending.join(', ')]] : []), ['batch', `hacking +${Math.round((Math.exp(gain) - 1) * 100)} %, wants +${Math.round((Math.exp(MIN_GAIN) - 1) * 100)} %`], ['installing', go ? 'yes' : state === 'hold' ? 'no: earning Daedalus reputation' : state === 'collect' ? `no: collecting ${installed + counted.length}/${required}` : 'no']];
   ns.write(statusFile('augs'), statusText(rows, Date.now()), 'w');
   const bought = names.map((name) => offers.find((o) => o.name === name)?.mults ?? {});
   ns.write(statusFile('mults'), statusText(multRows({ mults: ns.getPlayer().mults, batch: bought, levels: batch.levels, cost: plan.reduce((sum, p) => sum + p.cost, 0) }), Date.now()), 'w');
