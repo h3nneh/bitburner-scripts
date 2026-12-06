@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ACTIONS, backdoorDone, backdoorLine, free, stepsFor } from './hands.js';
+import { ACTIONS, LOCK, afterRun, backdoorDone, backdoorLine, free, onArrival, stepsFor } from './hands.js';
 import { cityLetter, place, press, rowButton } from './ui.js';
 
 // A small stand-in for the page: nodes with a tag, text, children and handlers.
@@ -99,4 +99,15 @@ test('the gym and the university are in Sector-12: train a stat or take the lead
   assert.deepEqual(stepsFor('gym', ['Strength'], 'Sector-12'), [['menu', 'City'], ['place', 'Powerhouse Gym'], ['button', 'Train Strength'], ['maybe', 'Do something else simultaneously']]);
   assert.deepEqual(stepsFor('study', [], 'Aevum').slice(-3), [['place', 'Rothman University'], ['button', 'Take Leadership course'], ['maybe', 'Do something else simultaneously']]);
   assert.deepEqual(stepsFor('study', [], 'Aevum')[1], ['city', 'Sector-12']);
+});
+
+test('the page lock: a script that clicks waits for the running infiltration instead of clicking into it', () => {
+  assert.equal(onArrival(LOCK.free), 'take');
+  assert.equal(onArrival(LOCK.infil), 'ask'); // the infiltration bot plays: ask it for the page
+  assert.equal(onArrival(LOCK.hands), 'busy');
+  assert.equal(onArrival(LOCK.wanted), 'busy'); // somebody else already waits
+  assert.equal(afterRun(LOCK.infil), LOCK.free); // nobody asked: the page is free again
+  assert.equal(afterRun(LOCK.wanted), LOCK.hands); // hands the page to the script that asked
+  assert.equal(afterRun(LOCK.hands), LOCK.hands); // taken meanwhile (the bot seemed gone): not ours to give away
+  assert.equal(afterRun(LOCK.free), LOCK.free);
 });

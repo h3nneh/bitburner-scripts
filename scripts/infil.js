@@ -5,8 +5,7 @@
 // drawing is a lot of game time. So the keys of a stage are pressed before the game draws it, the
 // drawings they cause are joined into one, and the page of the company is opened with the trade.
 import { BOOST_KEY } from './lib/boost.js';
-import { HANDS_FILE, byHand } from './lib/caps.js';
-import { stepsFor } from './lib/hands.js';
+import { LOCK, afterRun, stepsFor } from './lib/hands.js';
 import { carryOut, leave } from './lib/screen.js';
 import { guarded } from './lib/guard.js';
 import { OVERHEAD, chooseTarget, overheadAfter, solve, standing } from './lib/infil.js';
@@ -14,8 +13,7 @@ import { statusFile, statusText } from './lib/status.js';
 
 const SPEED_FILE = 'speed.txt';
 const FACTION_FILE = 'data/infil.txt'; // faction that gets the reputation, from act/work.js
-const CAPS_FILE = 'data/caps.txt'; // what the BitNode offers (main.js)
-const UI_FILE = 'data/ui.txt'; // set while another script needs the game's page (the casino)
+const UI_FILE = 'data/ui.txt'; // the page lock (LOCK in lib/hands.js): one script at a time uses the game's page
 const TRACE_FILE = 'data/infil-trace.txt'; // not empty: every run is appended to LOG_FILE, for measuring
 const LOG_FILE = 'data/infil-log.txt';
 const TRAVEL_MONEY = 1e6; // travelling costs 200k; below this the player stays where they are
@@ -64,18 +62,13 @@ const batching = () => {
 const modelAbove = (fiber) => (fiber == null ? null : fiber.memoizedProps?.state?.updateEvent ? fiber.memoizedProps.state : modelAbove(fiber.return));
 const modelOf = (element) => modelAbove(element[keyOf(element, '__reactFiber$')]);
 
-// True when the suite plays through the page only (no Singularity API, or a rehearsal of that).
-const handy = (ns) => byHand(JSON.parse(ns.read(CAPS_FILE) || '{}'), ns.read(HANDS_FILE));
-
-// The door of the target: the one the last run left open (see `infiltrated`), or its page is opened.
+// The door of the target: the one the last run left open (see `infiltrated`), or the player walks
+// there through the city page (and the travel agency). Everything goes through the page: the
+// Singularity calls were no faster, and without Source-File 4 they cost sixteen times their RAM.
 const doorOf = async (ns, target, parked) => {
-  const sing = ns.singularity;
   const city = ns.getPlayer().city;
-  const here = city === target.city;
-  if (here && parked?.name === target.name && parked.door.isConnected) return parked.door;
-  if (handy(ns)) return (await leave()) && (await carryOut(stepsFor('visit', [target.city, target.name], city))) === null ? shown(() => buttonWith(DOOR)) : null; // leave: a run cut off by a restart
-  if (!here && !sing.travelToCity(target.city)) return null;
-  return sing.goToLocation(target.name) ? shown(() => buttonWith(DOOR)) : null;
+  if (city === target.city && parked?.name === target.name && parked.door.isConnected) return parked.door;
+  return (await leave()) && (await carryOut(stepsFor('visit', [target.city, target.name], city))) === null ? shown(() => buttonWith(DOOR)) : null; // leave: a run cut off by a restart
 };
 
 // Opens the intro page of an infiltration of the target; returns its start button or null.
@@ -156,8 +149,7 @@ const infiltrated = async (ns, target, { batch, parked }) => {
     const result = await played(ns, model, start, batch);
     const play = spent() - entry;
     if (result !== 'won') return { outcome: result, seconds: spent(), split: [entry, play], parked: null };
-    // The game would draw the city after the trade; the page of the company replaces it in the same drawing.
-    const onward = handy(ns) ? (press) => batch(() => [press()]) : (press) => batch(() => [press(), ns.singularity.goToLocation(target.name)]); // by hand the next run walks in from the city
+    const onward = (press) => batch(() => [press()]); // the next run walks in from the city
     const outcome = await cashedIn(ns.read(FACTION_FILE), onward);
     const door = buttonWith(DOOR);
     return { outcome, seconds: spent(), split: [entry, play, spent() - entry - play], parked: door ? { name: target.name, door } : null };
@@ -176,7 +168,9 @@ export const main = guarded('infil.js', async (ns) => {
   ns.atExit(() => {
     const boost = globalThis[BOOST_KEY];
     if (boost) boost.running = null;
+    ns.write(UI_FILE, afterRun(ns.read(UI_FILE)), 'w');
   });
+  if (ns.read(UI_FILE) === LOCK.infil) ns.write(UI_FILE, LOCK.free, 'w'); // left by a run that was killed
   const batch = batching();
   let state = { runs: 0, lost: 0, overhead: OVERHEAD, last: '-', parked: null };
   while (true) {
@@ -187,7 +181,8 @@ export const main = guarded('infil.js', async (ns) => {
       await ns.sleep(IDLE_MS);
       continue;
     }
-    const { outcome, seconds, split, parked } = await infiltrated(ns, target, { batch, parked: state.parked });
+    ns.write(UI_FILE, LOCK.infil, 'w'); // the page is this run's; a script that wants to click asks and gets it afterwards
+    const { outcome, seconds, split, parked } = await infiltrated(ns, target, { batch, parked: state.parked }).finally(() => ns.write(UI_FILE, afterRun(ns.read(UI_FILE)), 'w'));
     const won = !FAILURES.includes(outcome);
     if (ns.read(TRACE_FILE) !== '') ns.write(LOG_FILE, `${JSON.stringify({ at: Date.now(), speed: speedOf(ns), target: target.name, levels: target.levels, period: target.period, seconds, split, stats: statsOf(player.skills), outcome })}\n`, 'a');
     state = { runs: state.runs + (won ? 1 : 0), lost: state.lost + (won ? 0 : 1), overhead: won ? overheadAfter({ overhead: state.overhead, seconds, levels: target.levels }) : state.overhead, last: outcome, parked };

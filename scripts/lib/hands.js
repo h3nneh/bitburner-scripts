@@ -48,4 +48,11 @@ export const backdoorDone = (lines, host) => lines.some((line) => line.includes(
 
 // lock: the text of data/ui.txt. One script at a time clicks on the page; the others come back later.
 export const free = (lock) => lock === '';
+// The lock's texts: nobody's, the infiltration bot plays a run, a script waits for that run to end,
+// a script that clicks has the page.
+export const LOCK = { free: '', infil: 'infil', wanted: 'wanted', hands: 'hands' };
+// What a script that wants to click does on finding `lock`: 'take' it, 'ask' the bot for it, or come back later ('busy').
+export const onArrival = (lock) => (lock === LOCK.free ? 'take' : lock === LOCK.infil ? 'ask' : 'busy');
+// What the infiltration bot leaves in the lock after a run: the page goes to the script that asked.
+export const afterRun = (lock) => (lock === LOCK.wanted ? LOCK.hands : lock === LOCK.infil ? LOCK.free : lock);
 

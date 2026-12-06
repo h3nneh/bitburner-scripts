@@ -1,12 +1,13 @@
 // The live page for the hand/* actions: lib/ui.js finds things on a page, this file supplies the
 // real one and the waiting. Page access through globalThis costs no RAM.
 import { BOOST_KEY } from './boost.js';
-import { free } from './hands.js';
+import { LOCK, onArrival } from './hands.js';
 import { buttonWith, cityLetter, enter, fill, linesAfter, menuItem, place, press, rowButton, submit, wayOut } from './ui.js';
 
 const DRAW_MS = 20; // real time between two looks at the page
 const POLL_MS = 200; // game time
-const FREE_POLLS = 3000; // ten game minutes for a running infiltration to end
+const GRANT_POLLS = 3000; // ten game minutes for a running infiltration to end
+const FREE_POLLS = 300; // a game minute for the side bar to come back
 export const UI_FILE = 'data/ui.txt'; // tells infil.js to keep off the game's page
 
 export const page = () => globalThis['doc' + 'ument'];
@@ -53,13 +54,19 @@ export const carryOut = async (steps) => {
   return null;
 };
 
-// Takes the page for this script (infil.js keeps off) and waits in game time until the side bar is
-// back; false when another script has the page or the side bar does not come. The page is given back
-// when the script ends.
+// Takes the page for this script and waits in game time until the side bar is back; false when
+// another script has the page or the side bar does not come. While the infiltration bot plays a
+// run, the script asks for the page and gets it when the run is over (or takes it when the bot does
+// not answer: it is gone). The page is given back when the script ends.
 export const takePage = async (ns) => {
-  if (!free(ns.read(UI_FILE))) return false;
-  ns.write(UI_FILE, 'hands', 'w');
-  ns.atExit(() => ns.write(UI_FILE, '', 'w'), 'page');
+  const move = onArrival(ns.read(UI_FILE));
+  if (move === 'busy') return false;
+  const held = { granted: move === 'take' };
+  ns.write(UI_FILE, held.granted ? LOCK.hands : LOCK.wanted, 'w');
+  ns.atExit(() => ns.write(UI_FILE, held.granted || ns.read(UI_FILE) !== LOCK.wanted ? LOCK.free : LOCK.infil, 'w'), 'page');
+  for (let i = 0; i < GRANT_POLLS && ns.read(UI_FILE) !== LOCK.hands; i += 1) await ns.sleep(POLL_MS);
+  ns.write(UI_FILE, LOCK.hands, 'w');
+  held.granted = true;
   for (let i = 0; i < FREE_POLLS; i += 1) {
     if (menuItem(page(), 'Terminal') !== undefined) return true;
     await ns.sleep(POLL_MS);
