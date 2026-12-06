@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cityFactionsWanted, due, offersFrom, ownedFrom, repNeeds } from './handplan.js';
+import { cityFactionsWanted, due, offersFrom, ownedFrom, playerTask, repNeeds } from './handplan.js';
 
 const factions = [
   { name: 'CyberSec', joined: true, left: 2, favor: 0, rep: 5000 },
@@ -46,4 +46,27 @@ test('due: the pages are read again after an install, a new faction or some time
   assert.equal(due({ state, key: 'CyberSec,NiteSec|3', minutes: 101, every: 10 }), true);
   assert.equal(due({ state: {}, key: 'x', minutes: 0, every: 10 }), true);
   assert.equal(due({ state, key: 'CyberSec|3', minutes: 5, every: 10 }), true); // the clock started over
+});
+
+const person = (level, money = 1e9) => ({
+  skills: { strength: level, defense: level, dexterity: level, agility: level, charisma: level, intelligence: 1 },
+  exp: { strength: 0, defense: 0, dexterity: 0, agility: 0, charisma: 0 },
+  mults: { strength_exp: 1, defense_exp: 1, dexterity_exp: 1, agility_exp: 1, charisma_exp: 1 },
+  money,
+});
+
+test('playerTask: faction work when a faction needs it, otherwise the gym or crime', () => {
+  assert.deepEqual(playerTask({ work: 'CyberSec', player: person(400), infiltrating: false }), { key: 'faction CyberSec', action: 'work', args: ['CyberSec'] });
+  const idle = playerTask({ work: null, player: person(5), infiltrating: false });
+  assert.equal(idle.action, 'gym'); // weak stats and money: train
+  assert.equal(playerTask({ work: null, player: person(5, 0), infiltrating: false }).action, 'crime');
+  assert.deepEqual(playerTask({ work: null, player: person(2000), infiltrating: false }), { key: 'crime Homicide', action: 'crime', args: ['Homicide'] });
+});
+
+test('playerTask: while infiltrations run, stats that open the next target come first', () => {
+  const task = playerTask({ work: null, player: person(5), infiltrating: true });
+  assert.ok(['gym', 'study'].includes(task.action));
+  assert.match(task.key, /^training /);
+  const rich = playerTask({ work: null, player: person(5, 1e6), infiltrating: true });
+  assert.ok(!rich.key.startsWith('training ')); // the fees must not eat the first money
 });

@@ -94,3 +94,9 @@ test('faction work takes the first kind of work the faction offers unless one is
   assert.deepEqual(stepsFor('work', ['NiteSec'], 'Aevum')[2], ['either', 'Hacking Contracts', 'Field Work', 'Security Work']);
   assert.deepEqual(stepsFor('work', ['Tetrads', 'Field Work'], 'Aevum')[2], ['button', 'Field Work']);
 });
+
+test('the gym and the university are in Sector-12: train a stat or take the leadership course', () => {
+  assert.deepEqual(stepsFor('gym', ['Strength'], 'Sector-12'), [['menu', 'City'], ['place', 'Powerhouse Gym'], ['button', 'Train Strength'], ['maybe', 'Do something else simultaneously']]);
+  assert.deepEqual(stepsFor('study', [], 'Aevum').slice(-3), [['place', 'Rothman University'], ['button', 'Take Leadership course'], ['maybe', 'Do something else simultaneously']]);
+  assert.deepEqual(stepsFor('study', [], 'Aevum')[1], ['city', 'Sector-12']);
+});

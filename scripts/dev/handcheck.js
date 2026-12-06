@@ -6,7 +6,7 @@ import { guarded } from '../lib/guard.js';
 
 const state = (ns) => {
   const work = ns.singularity.getCurrentWork();
-  return { city: ns.getPlayer().city, work: work === null ? null : `${work.type} ${work.factionName ?? work.crimeType ?? ""} ${work.factionWorkType ?? ""}`.trim(), ram: ns.getServerMaxRam('home'), money: Math.round(ns.getServerMoneyAvailable('home') / 1e6), factions: ns.getPlayer().factions.length };
+  return { city: ns.getPlayer().city, work: work === null ? null : `${work.type} ${work.factionName ?? work.crimeType ?? work.classType ?? ""} ${work.factionWorkType ?? ""}`.trim(), ram: ns.getServerMaxRam('home'), money: Math.round(ns.getServerMoneyAvailable('home') / 1e6), factions: ns.getPlayer().factions.length };
 };
 
 /** @param {NS} ns */

@@ -30,6 +30,8 @@ export const ACTIONS = {
   ram: (from) => vendor(from, "Upgrade 'home' RAM"),
   cores: (from) => vendor(from, "Upgrade 'home' cores"),
   tor: (from) => vendor(from, 'Purchase TOR router'),
+  gym: (from, stat) => [...visit(from, VENDOR_CITY, 'Powerhouse Gym'), ['button', `Train ${stat}`], ['maybe', UNFOCUS]],
+  study: (from) => [...visit(from, VENDOR_CITY, 'Rothman University'), ['button', 'Take Leadership course'], ['maybe', UNFOCUS]],
   crime: (from, kind = 'Shoplift') => [['menu', 'City'], ['place', 'The Slums'], ['button', kind], ['maybe', UNFOCUS]],
   visit: (from, city, name) => visit(from, city, name),
   casino: (from) => visit(from, CASINO_CITY, CASINO),

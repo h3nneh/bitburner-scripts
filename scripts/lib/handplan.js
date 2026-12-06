@@ -3,6 +3,9 @@
 // playing without the Singularity API.
 import { augsOf, multsOf, needsOf } from './augdata.js';
 import { NFG, hackingGain, statGain, worth } from './augs.js';
+import { nextTier } from './infil.js';
+import { idleTask } from './sleeves.js';
+import { trainingTask } from './work.js';
 
 const BY_PLACE = ['Sector-12', 'Aevum', 'Volhaven', 'Chongqing', 'New Tokyo', 'Ishima', 'Tian Di Hui'];
 
@@ -35,3 +38,31 @@ export const cityFactionsWanted = (owned) => BY_PLACE.filter((faction) => augsOf
 
 // state: { key, minutes } of the last reading; key: joined factions and installed augmentations now.
 export const due = ({ state, key, minutes, every }) => state.key !== key || minutes < state.minutes || minutes - state.minutes >= every;
+
+const DRILL_STATS = [['strength', 'str'], ['defense', 'def'], ['dexterity', 'dex'], ['agility', 'agi'], ['charisma', 'cha']];
+const GYM_STATS = { str: 'Strength', def: 'Defense', dex: 'Dexterity', agi: 'Agility' };
+const DRILL_MONEY = 5e6; // travelling and the fees must not eat the first money after an install
+const DRILL_SHORT_S = 3600; // game time of training that faction work is given up for
+const DRILL_LONG_S = 4 * 3600; // and that crime is given up for
+
+// Training towards the next infiltration target, as act/work.js does it: { key, action, args } or null.
+const drill = (player, limit) => {
+  const sum = DRILL_STATS.reduce((total, [name]) => total + player.skills[name], 0);
+  const tier = nextTier({ stats: sum, intelligence: player.skills.intelligence });
+  if (tier === null || player.money < DRILL_MONEY) return null;
+  const stats = DRILL_STATS.map(([name, short]) => ({ name, short, skill: player.skills[name], exp: player.exp[name], expMult: player.mults[`${name}_exp`] }));
+  const task = trainingTask({ stats, goal: tier.stats, limit });
+  if (task === null) return null;
+  return task.stat === 'cha' ? { key: `training ${task.name}`, action: 'study', args: [] } : { key: `training ${task.name}`, action: 'gym', args: [GYM_STATS[task.stat]] };
+};
+
+// What the player does, as an action of lib/hands.js: { key (to tell a change), action, args }.
+// work: the faction that needs reputation or null; infiltrating: infil.js runs (its targets open with the stats).
+export const playerTask = ({ work, player, infiltrating }) => {
+  const training = infiltrating ? drill(player, work === null ? DRILL_LONG_S : DRILL_SHORT_S) : null;
+  if (training !== null) return training;
+  if (work !== null) return { key: `faction ${work}`, action: 'work', args: [work] };
+  const task = idleTask({ skills: player.skills, money: player.money });
+  return task.type === 'gym' ? { key: `gym ${task.stat}`, action: 'gym', args: [GYM_STATS[task.stat]] } : { key: `crime ${task.crime}`, action: 'crime', args: [task.crime] };
+};
+
