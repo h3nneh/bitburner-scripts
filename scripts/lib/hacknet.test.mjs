@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bestUpgrade, hashesToSell } from './hacknet.js';
+import { bestUpgrade, hashesToSell, hashUse } from './hacknet.js';
 
 const rate = (level, ram, cores) => level * Math.log2(ram * 2) * cores * 0.001;
 const node = (over = {}) => ({ level: 10, ram: 4, cores: 1, ...over });
@@ -36,4 +36,11 @@ test('bestUpgrade respects the budget and the payback time', () => {
 test('hashesToSell keeps nothing back', () => {
   assert.equal(hashesToSell(9.5, 4), 2);
   assert.equal(hashesToSell(3, 4), 0);
+});
+
+test('hashUse boosts the training the player is doing, otherwise sells for money', () => {
+  assert.equal(hashUse('gym'), 'Improve Gym Training');
+  assert.equal(hashUse('course'), 'Improve Studying');
+  assert.equal(hashUse(''), 'Sell for Money');
+  assert.equal(hashUse(undefined), 'Sell for Money');
 });

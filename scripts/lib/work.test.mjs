@@ -74,12 +74,16 @@ test('chooseByWorth falls back to the cheapest next augmentation when nothing ha
 
 const stat = (name, skill, exp, over = {}) => ({ name, short: name.slice(0, 3), skill, exp, expMult: 1, ...over });
 
-test('trainingTask trains the weakest stat until their sum opens the wanted target', () => {
-  // Level = M·(32·ln(exp + 534.6) − 200) with M = 3 here: 0 exp is level 3, 10 000 exp is about 291.
+test('trainingTask trains where a second of training raises the stat sum most', () => {
+  // Level = M·(32·ln(exp + 534.6) − 200): a stat with little experience or a high multiplier gains most.
   const fresh = ['strength', 'defense', 'dexterity', 'agility', 'charisma'].map((name) => stat(name, 3, 0));
   assert.deepEqual(trainingTask({ stats: fresh, goal: 1000, rate: 10, limit: 36000 }), { stat: 'str', name: 'strength' });
+  // 291 at 10 000 exp is the same multiplier (3) as 3 at none: the untrained one comes first.
   const mixed = [stat('strength', 291, 10000), stat('defense', 3, 0), stat('charisma', 150, 900)];
   assert.deepEqual(trainingTask({ stats: mixed, goal: 600, rate: 10, limit: 36000 }), { stat: 'def', name: 'defense' });
+  // The same experience, but strength has three times the multiplier.
+  const strong = [stat('agility', 100, 10000), stat('strength', 300, 10000)];
+  assert.deepEqual(trainingTask({ stats: strong, goal: 500, rate: 10, limit: 36000 }), { stat: 'str', name: 'strength' });
   assert.equal(trainingTask({ stats: mixed, goal: 400, rate: 10, limit: 36000 }), null);
 });
 

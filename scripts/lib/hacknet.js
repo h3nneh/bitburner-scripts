@@ -23,3 +23,11 @@ export const bestUpgrade = (view) => {
 };
 
 export const hashesToSell = (hashes, price) => Math.floor(hashes / price);
+
+// What the hashes buy. drill: what the player trains ('gym' | 'course' | ''), from act/work.js. Sold
+// for money they are under a ten-thousandth of the income; each training upgrade adds a fifth to
+// the experience of the gym or the course until the next install.
+const USES = { gym: 'Improve Gym Training', course: 'Improve Studying' };
+export const SELL = 'Sell for Money';
+export const hashUse = (drill) => USES[drill] ?? SELL;
+
