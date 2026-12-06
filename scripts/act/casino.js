@@ -2,12 +2,14 @@
 // that money still matters. The wheel is predictable (see lib/casino.js); the table is operated through
 // the handlers of its buttons, because the game ignores scripted clicks. Args: 'force' plays regardless.
 import { HOUSE_LIMIT, afterSpin, candidates, nextNumber, stake, worthPlaying } from '../lib/casino.js';
+import { BOOST_KEY } from '../lib/boost.js';
 import { statusFile, statusText } from '../lib/status.js';
 import { guarded } from '../lib/guard.js';
 
 const CITY = 'Aevum';
 const CASINO = 'Iker Molina Casino';
 const SPIN_MS = 1700; // the wheel turns for 1.6 s of game time
+const FRAME_MS = 8; // real time; the wheel itself turns for 16 real ms at x100
 const RENDER_FRAMES = 3; // the page needs real time to draw, however fast the game time runs
 const MAX_POLLS = 200;
 const MAX_SPINS = 120;
@@ -19,7 +21,14 @@ const SHORT = -1; // answer of a spin that was not played for lack of money
 const TABLES = 3; // how often a fresh table is tried when the wheel cannot be identified
 
 const page = () => globalThis['doc' + 'ument'];
-const frame = () => new Promise((resolve) => globalThis.requestAnimationFrame(() => resolve()));
+// One drawn frame, or FRAME_MS of real time when the browser draws none (hidden tab, locked screen):
+// the game changes its page at once, a frame only gives it time to finish.
+const realTimeout = (done, ms) => (globalThis[BOOST_KEY]?.timeout ?? globalThis.setTimeout).call(globalThis, done, ms);
+const frame = () =>
+  new Promise((resolve) => {
+    globalThis.requestAnimationFrame(() => resolve());
+    realTimeout(() => resolve(), FRAME_MS);
+  });
 const drawn = async (frames = RENDER_FRAMES) => {
   for (let i = 0; i < frames; i += 1) await frame();
 };

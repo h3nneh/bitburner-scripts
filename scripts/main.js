@@ -69,6 +69,7 @@ const LIQUIDATE_FILE = 'data/liquidate.txt'; // request to the stock daemon, voi
 const CHARGE_FILE = 'data/charge.txt'; // fragments the manager charges, from act/stanek.js
 const ERROR_AGE_MS = 600000; // real time an exception stays on the dashboard
 const ERROR_ROWS = 6;
+const ACTION_LIMIT_MS = 30000; // real time one action may take
 const RUN_FILE = 'data/run.txt'; // JSON list of [script, ...args] to start once, written from outside
 const RESTART_FILE = 'data/restart.txt'; // JSON list of scripts to restart after an update, written from outside
 
@@ -89,8 +90,11 @@ const runOnce = async (ns, script) => {
   if (!ns.fileExists(script, 'home')) return 'missing';
   const pid = ns.run(script);
   if (pid === 0) return 'no RAM';
-  while (ns.isRunning(pid)) await ns.sleep(POLL_MS);
-  return 'ok';
+  const started = Date.now();
+  while (ns.isRunning(pid) && Date.now() - started < ACTION_LIMIT_MS) await ns.sleep(POLL_MS);
+  if (!ns.isRunning(pid)) return 'ok';
+  ns.scriptKill(script, 'home'); // an action that hangs must not stop all the others
+  return 'timed out';
 };
 
 // Kills the scripts named in the restart file (the next cycle starts them again); main.js respawns itself.
