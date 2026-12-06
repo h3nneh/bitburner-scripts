@@ -1,6 +1,6 @@
 // Entry point: keeps the daemons running and runs the one-shot actions in turn. Start: `run main.js`.
 import { gameClock } from './lib/augs.js';
-import { markText, milestones, runRows, freshNode } from './lib/bitnodes.js';
+import { markText, milestones, runRows, freshNode, trialOn } from './lib/bitnodes.js';
 import { HANDS_FILE, capabilities, lacking, played } from './lib/caps.js';
 import { corpVerdict } from './lib/corp.js';
 import { statusFile, statusText } from './lib/status.js';
@@ -19,6 +19,7 @@ const DAEMONS = [
   ['corp.js', 2048],
   ['go.js', 64],
   ['infil.js', 64],
+  ['darknet.js', 64],
 ];
 const ACTIONS = [
   'act/casino.js',
@@ -64,6 +65,7 @@ const POLL_MS = 100;
 const STATUS_DIR = 'status/';
 const NODE_CLOCK_FILE = 'data/nodeclock.txt'; // game time spent in this BitNode, see gameClock
 const MARKS_FILE = 'data/marks.txt'; // { [node reset time]: milestones of this BitNode }
+const DARKNET_TRIAL_FILE = 'data/darknet-trial.txt';
 const RUNS_FILE = 'data/runs.txt'; // finished BitNodes, written by act/destroy.js
 const SPEED_FILE = 'speed.txt';
 const CAPS_FILE = 'data/caps.txt'; // what the BitNode offers, for the scripts with optional parts
@@ -168,7 +170,9 @@ export async function main(ns) {
   ns.write(CAPS_FILE, JSON.stringify(caps), 'w');
   // A corporation that cannot pay back within the BitNode only costs RAM and holds back cash (lib/corp.js).
   const corp = corpVerdict({ node: reset.currentNode, runs: JSON.parse(ns.read(RUNS_FILE) || '[]') });
-  const off = corp.worth ? {} : { 'corp.js': `waits: ${corp.reason}` };
+  // The darknet module is on trial: at x100 its phishers load the game's only thread (data/darknet-trial.txt: 'on' | 'alternate' | '').
+  const darknet = trialOn(ns.read(DARKNET_TRIAL_FILE), reset.ownedSF.get(reset.currentNode));
+  const off = { ...(corp.worth ? {} : { 'corp.js': `waits: ${corp.reason}` }), ...(darknet ? {} : { 'darknet.js': 'off: on trial (data/darknet-trial.txt)' }) };
   const round = guarded('main.js', (game) => cycle(game, caps, off)); // an exception costs one round, not the whole suite
   while (true) {
     await round(ns);

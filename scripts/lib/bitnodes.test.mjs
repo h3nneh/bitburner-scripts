@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ENDLESS, afterDestroying, milestones, nextBitNode, recordRun, runRows, freshNode } from './bitnodes.js';
+import { ENDLESS, afterDestroying, milestones, nextBitNode, recordRun, runRows, freshNode, trialOn } from './bitnodes.js';
 
 const owned = (levels) => new Map(Object.entries(levels).map(([n, level]) => [Number(n), level]));
 
@@ -53,4 +53,13 @@ test('runRows shows the milestones of a run when it has some', () => {
 test('freshNode is true until the first install of a BitNode', () => {
   assert.equal(freshNode({ lastNodeReset: 500, lastAugReset: 500 }), true);
   assert.equal(freshNode({ lastNodeReset: 500, lastAugReset: 900 }), false);
+});
+
+test('trialOn: a module on trial runs always, never, or in every other BitNode for a comparison', () => {
+  assert.equal(trialOn('on', 44), true);
+  assert.equal(trialOn('', 44), false);
+  assert.equal(trialOn('off', 45), false);
+  assert.equal(trialOn('alternate', 44), true); // level 45 is being played: odd levels run with it
+  assert.equal(trialOn('alternate', 45), false);
+  assert.equal(trialOn('alternate', undefined), true); // the first level
 });

@@ -36,3 +36,9 @@ export const runRows = (runs) =>
 
 // reset: ns.getResetInfo(). True until the first install of the BitNode: nothing of the old one is valid yet.
 export const freshNode = (reset) => reset.lastAugReset === reset.lastNodeReset;
+
+// mode: 'on' | 'alternate' | anything else (off); owned: the level of the current BitNode's
+// Source-File. 'alternate' switches a module on while an odd level is played, so that neighbouring
+// runs compare with and without it.
+export const trialOn = (mode, owned = 0) => mode === 'on' || (mode === 'alternate' && (owned + 1) % 2 === 1);
+
