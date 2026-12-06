@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ENDLESS, afterDestroying, campaign, finishedRun, milestones, rehearsalOptions, rehearsals, nextBitNode, nextStop, overridesFor, recordRun, runRows, freshNode, trialOn } from './bitnodes.js';
+import { ENDLESS, afterDestroying, campaign, finishedRun, givesUp, milestones, rehearsalOptions, rehearsals, nextBitNode, nextStop, overridesFor, recordRun, runRows, freshNode, trialOn } from './bitnodes.js';
 
 const owned = (levels) => new Map(Object.entries(levels).map(([n, level]) => [Number(n), level]));
 
@@ -123,4 +123,16 @@ test('rehearsalOptions: the overrides and the intelligence cap of a rehearsal', 
   assert.deepEqual([...bare.overrides], [[1, 0], [4, 0], [5, 0], [12, 0]]);
   assert.equal(bare.intelligence, 1);
   assert.equal(rehearsalOptions(have, { 5: 1 }).intelligence, null);
+});
+
+test('givesUp: a rehearsal that takes too long is left, a real BitNode never', () => {
+  const rehearsing = owned({ 4: 0 });
+  assert.equal(givesUp({ overrides: rehearsing, minutes: 71 * 60 }), false);
+  assert.equal(givesUp({ overrides: rehearsing, minutes: 72 * 60 }), true);
+  assert.equal(givesUp({ overrides: rehearsing, minutes: 30 * 60, limit: 24 }), true);
+  assert.equal(givesUp({ overrides: new Map(), minutes: 500 * 60 }), false);
+  const reset = { currentNode: 4, lastNodeReset: 0, ownedSF: owned({ 1: 1 }), bitNodeOptions: { sourceFileOverrides: rehearsing } };
+  assert.equal(finishedRun({ reset, minutes: 72 * 60, marks: null, now: 60000, gaveUp: true }).gaveUp, true);
+  assert.equal(finishedRun({ reset, minutes: 600, marks: null, now: 60000 }).gaveUp, undefined);
+  assert.match(runRows([{ node: 4, level: 1, gameHours: 72, realMinutes: 43, rehearsal: { 1: 1 }, gaveUp: true }])[0][1], /given up/);
 });
