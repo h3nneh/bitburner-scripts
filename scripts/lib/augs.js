@@ -69,6 +69,20 @@ export const planPurchases = (offers, owned, money, step = PRICE_STEP) => {
 // leaves behind allows donations (they buy the red pill at once after the next invitation).
 const unlocksDonations = (d) => d.favor < d.favorNeeded && d.favor + d.favorGain >= d.favorNeeded;
 
+const STAT_KEYS = ['strength', 'defense', 'dexterity', 'agility', 'charisma'];
+// What an augmentation adds to the five stats whose sum decides the infiltration target: the mean
+// logarithm of their multipliers.
+export const statGain = (stats) => STAT_KEYS.reduce((sum, key) => sum + Math.log(stats[key] ?? 1), 0) / STAT_KEYS.length;
+
+const LIFT = 1.6; // times the infiltration reputation per second that pays for a reset
+const FAVOR_LEFT = 20; // favor still missing below which the install for the donations comes soon anyway
+
+// While Daedalus reputation is earned it is banked as favor by every install, so an install costs only
+// the reset. It pays once, when the batch lifts the stats to a much better infiltration target (three
+// quarters of the reputation come from there). lift: { now, then } reputation per second.
+const liftsInfiltration = ({ names, daedalus, lift }) =>
+  lift !== undefined && names.length > 0 && lift.then >= lift.now * LIFT && daedalus.favorNeeded - daedalus.favor - daedalus.favorGain >= FAVOR_LEFT;
+
 // What an augmentation adds to the hacking multiplier, as a logarithm (they multiply).
 export const hackingGain = (stats) => Math.log(stats.hacking ?? 1);
 export const GOVERNOR_GAIN = Math.log(1.01); // one NeuroFlux level raises every multiplier by 1 %
@@ -85,9 +99,9 @@ export const governorLevels = ({ price, repReq, rep, money, step = PRICE_STEP, l
 // Every install wipes hacking experience, Stanek's charge, money and servers. While the number of
 // augmentations counts, a batch is a number of them; after that the run waits for the hacking level,
 // and a batch is a gain in its multiplier (less of it after a long window).
-export const shouldInstall = ({ names, minutes, daedalus, installed = 0, required = 0, gain }) => {
+export const shouldInstall = ({ names, minutes, daedalus, installed = 0, required = 0, gain, lift }) => {
   if (names.includes(RED_PILL)) return true;
-  if (daedalus?.joined) return unlocksDonations(daedalus);
+  if (daedalus?.joined) return unlocksDonations(daedalus) || liftsInfiltration({ names, daedalus, lift });
   if (installed < required && installed + names.length >= required) return true;
   const enough = minutes > PATIENCE ? MIN_GAIN / 2 : MIN_GAIN;
   const batch = installed < required || gain === undefined ? names.length >= BATCH : names.length > 0 && gain >= enough;

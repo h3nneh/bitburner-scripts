@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GOVERNOR_GAIN, HARMONIZER, NFG, RED_PILL, available, gameClock, governorLevels, hackingGain, installState, waitsForGraft, planPurchases, priceStep, shouldInstall, stocksClear, worth } from './augs.js';
+import { GOVERNOR_GAIN, HARMONIZER, NFG, RED_PILL, available, gameClock, governorLevels, hackingGain, installState, waitsForGraft, planPurchases, priceStep, shouldInstall, stocksClear, worth, statGain } from './augs.js';
 
 const offer = (name, price, over = {}) => ({ name, faction: 'F', price, repReq: 10, rep: 100, prereqs: [], ...over });
 
@@ -168,4 +168,23 @@ test('stocksClear: an install needs no sale when the stock daemon is off, has so
   assert.equal(stocksClear({ running: true, flag: '', value: '0' }), true);
   assert.equal(stocksClear({ running: true, flag: 'sell', value: '120' }), false);
   assert.equal(stocksClear({ running: true, flag: '', value: '' }), false);
+});
+
+test('statGain is the mean logarithm of the five stat multipliers that decide the infiltration target', () => {
+  assert.equal(statGain({}), 0);
+  assert.ok(Math.abs(statGain({ strength: 2, defense: 2, dexterity: 2, agility: 2, charisma: 2 }) - Math.log(2)) < 1e-12);
+  assert.ok(Math.abs(statGain({ agility: 2, hacking: 5 }) - Math.log(2) / 5) < 1e-12);
+});
+
+test('shouldInstall: while Daedalus reputation is earned, one install pays when it lifts the infiltration to a much better target', () => {
+  const daedalus = { joined: true, favor: 100, favorGain: 60, favorNeeded: 256 };
+  const base = { names: ['a'], minutes: 30, daedalus, installed: 50, required: 30, gain: 0.5 };
+  assert.equal(shouldInstall(base), false);
+  assert.equal(shouldInstall({ ...base, lift: { now: 140, then: 290 } }), true);
+  // A slightly better target does not pay for the reset.
+  assert.equal(shouldInstall({ ...base, lift: { now: 140, then: 176 } }), false);
+  // Nor does it when the favor is almost there: the install that unlocks donations comes anyway.
+  assert.equal(shouldInstall({ ...base, daedalus: { ...daedalus, favorGain: 150 }, lift: { now: 140, then: 290 } }), false);
+  // Nothing to buy, nothing to install.
+  assert.equal(shouldInstall({ ...base, names: [], lift: { now: 140, then: 290 } }), false);
 });

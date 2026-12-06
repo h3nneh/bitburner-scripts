@@ -50,3 +50,11 @@ test('pickMatch plays Daedalus while the run earns its reputation', () => {
   assert.deepEqual(pickMatch(null, ''), MATCH);
   assert.deepEqual(pickMatch({ opponent: 'Tetrads', size: 7 }, 'hold'), { opponent: 'Tetrads', size: 7, cheats: true });
 });
+
+test('pickMatch plays the hidden opponent once the red pill is installed: its bonus is the hacking level the BitNode ends on', () => {
+  assert.deepEqual(pickMatch(null, '', true), { opponent: '????????????', size: 19, cheats: true });
+  assert.deepEqual(pickMatch(null, 'hold', true), { opponent: '????????????', size: 19, cheats: true });
+  assert.equal(pickMatch(null, '', false).opponent, 'Illuminati');
+  // The dev override still wins.
+  assert.equal(pickMatch({ opponent: 'Netburners', size: 7 }, '', true).opponent, 'Netburners');
+});

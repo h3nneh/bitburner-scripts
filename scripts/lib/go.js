@@ -33,11 +33,17 @@ const HOLD = 'hold';
 const PATRON = 'Daedalus';
 export const MATCH = { opponent: 'Illuminati', size: 5, cheats: true };
 
+// The opponent that appears with the red pill: its bonus multiplies the hacking level, the last thing
+// the BitNode waits for, and even a lost game adds to it. The game sets its board (19x19) itself.
+export const DAEMON = { opponent: '????????????', size: 19, cheats: true };
+
 // force: an optional { opponent, size, cheats } override from a dev file. install: the state
 // act/augs.js publishes; 'hold' means Daedalus is joined and the run earns its reputation: then every
 // second win in a row against Daedalus adds favor, which the donations for the red pill need.
-export const pickMatch = (force, install = '') => {
-  const usual = install === HOLD ? { ...MATCH, opponent: PATRON } : MATCH;
+// pill: the red pill is installed.
+export const pickMatch = (force, install = '', pill = false) => {
+  const plain = install === HOLD ? { ...MATCH, opponent: PATRON } : MATCH;
+  const usual = pill ? DAEMON : plain;
   const base = force?.opponent && [5, 7, 9, 13].includes(force?.size) ? { ...usual, opponent: force.opponent, size: force.size } : usual;
   return force?.cheats === false ? { ...base, cheats: false } : base;
 };

@@ -125,6 +125,7 @@ const cashedIn = async (faction, leave) => {
   const trade = buttonWith('Trade for');
   const tradable = faction !== '' && trade !== undefined && !trade.disabled && picked();
   const button = tradable ? trade : buttonWith('Sell for');
+  if (button === undefined) return 'no reward page'; // another script took the page meanwhile (the casino)
   const offer = button.textContent.trim();
   leave(() => propsOf(button).onClick());
   await shown(() => buttonWith('Sell for') === undefined);
