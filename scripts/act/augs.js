@@ -11,6 +11,7 @@ const CLOCK_FILE = 'data/clock.txt'; // state of the game clock, see gameClock
 const INSTALL_FILE = 'data/install.txt'; // 'pending' | 'hold' | '', read by act/graft.js
 const DAEDALUS = 'Daedalus';
 const CAPS_FILE = 'data/caps.txt';
+const WORTH_FILE = 'data/worth.txt'; // { augmentation: worth }, read by act/work.js to direct the reputation
 const AUGS_NEEDED = 30; // Daedalus' requirement where the BitNode multipliers cannot be read
 
 // Stock positions are lost on install: true once the stock daemon has sold everything.
@@ -48,7 +49,9 @@ export const main = guarded('act/augs.js', async (ns) => {
   const factions = ns.getPlayer().factions;
   const owned = sing.getOwnedAugmentations(true);
   const queued = owned.filter((name) => !sing.getOwnedAugmentations(false).includes(name));
-  const plan = planPurchases(available(factions.flatMap((f) => offersOf(ns, f)), owned), owned, ns.getServerMoneyAvailable('home'), priceStep(ns.getResetInfo().ownedSF.get(11)));
+  const offers = factions.flatMap((f) => offersOf(ns, f));
+  ns.write(WORTH_FILE, JSON.stringify(Object.fromEntries(offers.map((o) => [o.name, o.value]))), 'w');
+  const plan = planPurchases(available(offers, owned), owned, ns.getServerMoneyAvailable('home'), priceStep(ns.getResetInfo().ownedSF.get(11)));
   const clock = gameClock({ state: JSON.parse(ns.read(CLOCK_FILE) || 'null'), reset: ns.getResetInfo().lastAugReset, now: Date.now(), speed: Number(ns.read(SPEED_FILE) || 1) });
   ns.write(CLOCK_FILE, JSON.stringify(clock), 'w');
   const minutes = clock.minutes;

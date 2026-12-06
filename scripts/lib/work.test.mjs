@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chooseFaction, missingRep, nextRep, worthWorking } from './work.js';
+import { chooseByWorth, chooseFaction, missingRep, nextRep, worthPerRep, worthWorking } from './work.js';
 
 const faction = (name, rep, goals) => ({ name, rep, goals });
 
@@ -46,4 +46,28 @@ test('worthWorking leaves the reputation to the infiltrations while the player c
   assert.equal(worthWorking({ choice: some, karmaDone: true, infiltrating: true }), true);
   assert.equal(worthWorking({ choice: faction('Daedalus', 0, [100]), karmaDone: false, infiltrating: true }), true);
   assert.equal(worthWorking({ choice: null, karmaDone: true, infiltrating: false }), false);
+});
+
+test('worthPerRep is the best worth a reputation level opens per reputation still missing', () => {
+  const f = { name: 'a', rep: 100, goals: [50, 200, 1100], worths: [9, 0.1, 0.5] };
+  // 200 opens 0.1 for 100 reputation; 1100 opens 0.1 + 0.5 for 1000: the first pays more.
+  assert.equal(worthPerRep(f), 0.1 / 100);
+  assert.equal(worthPerRep({ name: 'a', rep: 100, goals: [200, 1100], worths: [0, 5] }), 5 / 1000);
+  assert.equal(worthPerRep({ name: 'a', rep: 5000, goals: [200], worths: [1] }), 0);
+  assert.equal(worthPerRep({ name: 'a', rep: 0, goals: [200] }), 0);
+});
+
+test('chooseByWorth sends the reputation where it buys the most worth, Daedalus first', () => {
+  const combat = { name: 'combat', rep: 0, goals: [1000], worths: [0.05] };
+  const hacking = { name: 'hacking', rep: 0, goals: [50000], worths: [5] };
+  assert.equal(chooseByWorth([combat, hacking]).name, 'hacking');
+  assert.equal(chooseByWorth([combat, hacking], ['hacking']).name, 'combat');
+  assert.equal(chooseByWorth([combat, hacking, { name: 'Daedalus', rep: 0, goals: [2.5e6], worths: [100] }]).name, 'Daedalus');
+  assert.equal(chooseByWorth([{ name: 'Shadows of Anarchy', rep: 0, goals: [10], worths: [9] }]), null);
+});
+
+test('chooseByWorth falls back to the cheapest next augmentation when nothing has a known worth', () => {
+  const factions = [{ name: 'deep', rep: 0, goals: [500, 9000] }, { name: 'quick', rep: 0, goals: [100, 90000] }];
+  assert.equal(chooseByWorth(factions).name, 'quick');
+  assert.equal(chooseByWorth([]), null);
 });

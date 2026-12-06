@@ -2,7 +2,7 @@
 import { NFG } from '../lib/augs.js';
 import { statusFile, statusText } from '../lib/status.js';
 import { idleTask, sameTask } from '../lib/sleeves.js';
-import { chooseFaction, missingRep, nextRep, worthWorking } from '../lib/work.js';
+import { chooseByWorth, chooseFaction, missingRep, nextRep, worthWorking } from '../lib/work.js';
 import { guarded } from '../lib/guard.js';
 
 const WORK_TYPES = ['hacking', 'field', 'security'];
@@ -11,6 +11,7 @@ const REP_FILE = 'data/rep.txt'; // factions that still need reputation, for the
 const MISSING_FILE = 'data/missing.txt'; // missing reputation per faction, for the corporation's bribes
 const INSTALL_FILE = 'data/install.txt'; // 'collect' while the number of augmentations counts, from act/augs.js
 const INFIL_FILE = 'data/infil.txt'; // faction that gets the reputation of the infiltrations (infil.js)
+const WORTH_FILE = 'data/worth.txt'; // { augmentation: worth }, from act/augs.js
 const INFIL_SCRIPT = 'infil.js';
 const FOCUS = false;
 
@@ -42,8 +43,9 @@ const idle = (ns, current, karmaDone) => {
 export const main = guarded('act/work.js', async (ns) => {
   const sing = ns.singularity;
   const owned = sing.getOwnedAugmentations(true);
-  const goalsOf = (faction) => sing.getAugmentationsFromFaction(faction).filter((aug) => aug !== NFG && !owned.includes(aug)).map((aug) => sing.getAugmentationRepReq(aug));
-  const factions = ns.getPlayer().factions.map((name) => ({ name, rep: sing.getFactionRep(name), goals: goalsOf(name) }));
+  const worthOf = JSON.parse(ns.read(WORTH_FILE) || '{}');
+  const wanted = (faction) => sing.getAugmentationsFromFaction(faction).filter((aug) => aug !== NFG && !owned.includes(aug));
+  const factions = ns.getPlayer().factions.map((name) => ({ name, rep: sing.getFactionRep(name), goals: wanted(name).map((aug) => sing.getAugmentationRepReq(aug)), worths: wanted(name).map((aug) => worthOf[aug] ?? 0) }));
   const excluded = gangFaction(ns);
   const collect = ns.read(INSTALL_FILE) === 'collect';
   const need = collect ? nextRep : missingRep;
@@ -61,7 +63,7 @@ export const main = guarded('act/work.js', async (ns) => {
   const taken = working ? choice.name : undefined;
   const others = factions.filter((f) => f.name !== taken && chooseFaction([f], excluded) !== null).toSorted((a, b) => need(a) - need(b));
   ns.write(REP_FILE, JSON.stringify(others.map((f) => f.name)), 'w');
-  ns.write(INFIL_FILE, chooseFaction(factions, excluded, true)?.name ?? '', 'w');
+  ns.write(INFIL_FILE, (collect ? chooseFaction(factions, excluded, true) : chooseByWorth(factions, excluded))?.name ?? '', 'w');
   ns.write(MISSING_FILE, JSON.stringify(factions.filter((f) => !excluded.includes(f.name)).map((f) => ({ name: f.name, missing: missingRep(f) }))), 'w');
   const rows = [['player', label], ['karma', Math.round(ns.heart.break())], ...factions.filter((f) => missingRep(f) > 0).toSorted((a, b) => missingRep(a) - missingRep(b)).map((f) => [f.name, `${Math.round(f.rep)} rep, ${Math.round(missingRep(f))} missing`])];
   ns.write(statusFile('work'), statusText(rows, Date.now()), 'w');
