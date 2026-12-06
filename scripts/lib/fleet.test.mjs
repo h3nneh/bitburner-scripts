@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nextMove, wantsMore } from './fleet.js';
+import { budgetPart, nextMove, wantsMore } from './fleet.js';
 
 const PRICE = 55000;
 const view = (over = {}) => ({
@@ -53,4 +53,10 @@ test('wantsMore counts the threads the waves use among those the trainers leave 
   assert.equal(wantsMore([['threads', '8300/10000 busy'], ['waves use', '72 % of their threads'], ['experience', 'building']]), false);
   assert.equal(wantsMore([['threads', '9000/10000 busy'], ['waves use', '83 % of their threads'], ['experience', 'building']]), true);
   assert.equal(wantsMore([['threads', '5000/10000 busy'], ['waves use', '17 % of their threads'], ['experience', 'training']]), true);
+});
+
+test('budgetPart spends all the money on servers while the run waits for hacking experience alone', () => {
+  assert.equal(budgetPart([['experience', 'training']], 0.25), 1);
+  assert.equal(budgetPart([['experience', 'building']], 0.25), 0.25);
+  assert.equal(budgetPart(null, 0.25), 0.25);
 });

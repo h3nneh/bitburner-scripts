@@ -1,5 +1,5 @@
 // Cloud server buyer: spends a share of the money on servers. Start: `run fleet.js [share] [reserve]`.
-import { nextMove, wantsMore } from './lib/fleet.js';
+import { budgetPart, nextMove, wantsMore } from './lib/fleet.js';
 import { parseStatus, statusFile } from './lib/status.js';
 import { guarded } from './lib/guard.js';
 
@@ -33,7 +33,7 @@ export const main = guarded('fleet.js', async (ns) => {
   const part = Number(ns.args[0] ?? DEFAULT_PART);
   const reserve = Number(ns.args[1] ?? 0);
   while (true) {
-    const needed = wantsMore(parseStatus(ns.read(statusFile('hack')))?.rows ?? null);
-    if (!needed || !step(ns, reserve, part)) await ns.sleep(IDLE_MS);
+    const rows = parseStatus(ns.read(statusFile('hack')))?.rows ?? null;
+    if (!wantsMore(rows) || !step(ns, reserve, budgetPart(rows, part))) await ns.sleep(IDLE_MS);
   }
 });

@@ -30,3 +30,7 @@ export const wantsMore = (rows) => {
   const [busy, total] = (row('threads') ?? '').split(/[/ ]/).map(Number);
   return !(total > 0) || busy / total >= BUSY_ENOUGH;
 };
+
+// Share of the money one purchase may take: all of it while the experience the servers train is what
+// the run waits for (nothing else is bought then), else `part` (the rest stays for augmentations).
+export const budgetPart = (rows, part) => (rows?.some(([label, value]) => label === 'experience' && value === 'training') ? 1 : part);
