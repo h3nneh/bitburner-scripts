@@ -21,6 +21,17 @@ export const decide = ({ cells, komi, opponentPassed, ranking }) => {
 // so the first try pays from a chance above 0.5 and later ones from about 0.65; both keep a margin.
 export const shouldCheat = (chance, tried) => (tried === 0 ? chance >= 0.6 : chance >= 0.8);
 
+// The game decides a cheat with the first number of a Wichmann-Hill generator seeded with the
+// player's total play time (Go/effects/netscriptGoImplementation.ts determineCheatSuccess, the
+// generator in Casino/RNG.ts), read in the same synchronous step: with ns.getPlayer().totalPlaytime
+// read right before the cheat call, its outcome is known beforehand.
+export const cheatRoll = (playtime) => {
+  const v = (playtime / 1000) % 30000;
+  return ((171 * v) % 30269 / 30269.0 + (172 * v) % 30307 / 30307.0 + (170 * v) % 30323 / 30323.0) % 1.0;
+};
+
+export const cheatWorks = (playtime, chance) => Number.isFinite(playtime) && cheatRoll(playtime) <= chance;
+
 // The second stone of a double move: the best move after the first one on a point that was already
 // empty before it (the game places both stones first and takes captures afterwards).
 export const secondMove = (cells, ranking) => ranking.find((m) => cells[m.at] === '.');

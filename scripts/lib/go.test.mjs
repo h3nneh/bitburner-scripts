@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MATCH, coords, decide, pickMatch, secondMove, shouldCheat } from './go.js';
+import { MATCH, cheatRoll, cheatWorks, coords, decide, pickMatch, secondMove, shouldCheat } from './go.js';
 
 const flat = (...rows) => Array.from({ length: rows.length }, (_, x) => rows.map((row) => row[x]).join('')).join('');
 
@@ -57,4 +57,19 @@ test('pickMatch plays the hidden opponent once the red pill is installed: its bo
   assert.equal(pickMatch(null, '', false).opponent, 'Illuminati');
   // The dev override still wins.
   assert.equal(pickMatch({ opponent: 'Netburners', size: 7 }, '', true).opponent, 'Netburners');
+});
+
+test('cheatRoll is the first number of the game\'s Wichmann-Hill generator seeded with the play time', () => {
+  // Reference values from Casino/RNG.ts WHRNG(seed).random().
+  assert.equal(cheatRoll(0), 0);
+  assert.equal(cheatRoll(1234567.891), 0.9023531596291616);
+  assert.equal(cheatRoll(98765432.1), 0.40670868456084497);
+  assert.equal(cheatRoll(3600000000.5), 0.00000846545448742431);
+});
+
+test('cheatWorks: a cheat succeeds exactly when the roll is at most the chance', () => {
+  assert.equal(cheatWorks(98765432.1, 0.5), true);
+  assert.equal(cheatWorks(98765432.1, 0.4), false);
+  assert.equal(cheatWorks(1234567.891, 1), true);
+  assert.equal(cheatWorks(undefined, 1), false); // no play time known: never
 });
