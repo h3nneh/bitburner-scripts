@@ -1,0 +1,31 @@
+// Pure: what a player would click for each action the Singularity API would otherwise do.
+// A step is [kind, ...what]; hand/do.js carries the steps out on the game's page:
+//   ['menu', name]        an entry of the side bar
+//   ['row', name, label]  the button `label` next to the text `name`
+//   ['button', start]     a button whose text starts with `start`
+//   ['maybe', start]      the same, but its absence is no failure (a confirmation that can be switched off)
+//   ['place', name]       a location on the city map
+//   ['city', name]        a city on the world map
+
+const VENDOR = 'Alpha Enterprises'; // sells the Tor router and the upgrades of the home server
+const UNFOCUS = 'Do something else simultaneously';
+
+const VENDOR_CITY = 'Sector-12';
+const travel = (city) => [['menu', 'Travel'], ['city', city], ['maybe', 'Travel']];
+// The way to the vendor: a trip first unless the player is there (`from`: the player's city).
+const vendor = (from, button) => [...(from === VENDOR_CITY ? [] : travel(VENDOR_CITY)), ['menu', 'City'], ['place', VENDOR], ['button', button]];
+
+// Each action: (from, ...args) -> steps; from is the city the player is in.
+export const ACTIONS = {
+  join: (from, faction) => [['menu', 'Factions'], ['row', faction, 'Join!']],
+  work: (from, faction, kind = 'Hacking Contracts') => [['menu', 'Factions'], ['row', faction, 'Details'], ['button', kind], ['maybe', UNFOCUS]],
+  buy: (from, faction, augmentation) => [['menu', 'Factions'], ['row', faction, 'Augments'], ['row', augmentation, 'Buy'], ['maybe', 'Purchase']],
+  install: () => [['menu', 'Augmentations'], ['button', 'Install Augmentations'], ['button', 'Confirm']],
+  travel: (from, city) => (from === city ? [] : travel(city)),
+  ram: (from) => vendor(from, "Upgrade 'home' RAM"),
+  cores: (from) => vendor(from, "Upgrade 'home' cores"),
+  tor: (from) => vendor(from, 'Purchase TOR router'),
+};
+
+// The steps of an action for a player in the city `from`, or null when there is no such action.
+export const stepsFor = (action, args, from = '') => ACTIONS[action]?.(from, ...args) ?? null;

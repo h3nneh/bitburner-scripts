@@ -14,6 +14,35 @@ const clean = (element) => element.textContent.trim();
 export const menuItem = (doc, name) => [...doc.querySelectorAll(MENU)].find((item) => clean(item).replace(/^\d+/, '') === name);
 export const buttonWith = (doc, start) => [...doc.querySelectorAll('button')].find((button) => clean(button).startsWith(start));
 
+const LABELS = 'p, span, h4, h5, h6';
+const labelled = (element, label) => [...element.querySelectorAll('button')].filter((button) => clean(button) === label);
+// From a text upwards until exactly one button `label` is in sight; undefined when more than one is.
+const climb = (at, label) => {
+  if (at === null || at === undefined) return undefined;
+  const found = labelled(at, label);
+  return found.length === 1 ? found[0] : found.length > 1 ? undefined : climb(at.parentElement, label);
+};
+// A row's text is the name itself; an augmentation with levels shows 'NeuroFlux Governor - Level 39'.
+const named = (text, name) => text === name || text.startsWith(`${name} - Level `);
+// The button `label` that belongs to the text `name` (a row of a list): the nearest one above it.
+export const rowButton = (doc, name, label) =>
+  [...doc.querySelectorAll(LABELS)].filter((element) => named(clean(element), name)).map((element) => climb(element.parentElement, label)).find((button) => button !== undefined);
+
+// A location on the city page: a letter of the drawn map, or a button of the plain list.
+export const place = (doc, name) =>
+  [...doc.querySelectorAll('span')].find((span) => span.getAttribute?.('aria-label') === name) ?? [...doc.querySelectorAll('button')].find((button) => clean(button) === name);
+// A city on the world map (the letter that can be clicked), or the button of the plain list.
+export const cityLetter = (doc, city) =>
+  [...doc.querySelectorAll('span')].find((span) => clean(span) === city[0] && propsOf(span)?.onClick !== undefined) ?? buttonWith(doc, `Travel to ${city}`);
+
+// Clicks through the element's own handler, as a real click (the game ignores scripted ones in places).
+export const press = (element) => {
+  const handler = propsOf(element)?.onClick;
+  if (handler === undefined || element.disabled) return false;
+  handler({ isTrusted: true, currentTarget: element, target: element, preventDefault: () => {}, stopPropagation: () => {} });
+  return true;
+};
+
 export const lastLines = (doc, count) => [...doc.querySelectorAll(TERMINAL_LINES)].slice(-count).map((line) => line.textContent);
 // What the terminal shows below the last time `command` was entered, or null when it was not.
 export const linesAfter = (doc, command) => {

@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { ACTIONS, stepsFor } from './hands.js';
+import { cityLetter, place, press, rowButton } from './ui.js';
+
+// A small stand-in for the page: nodes with a tag, text, children and handlers.
+const node = (tag, text = '', children = [], more = {}) => {
+  const made = { tag, own: text, children, parentElement: null, ...more };
+  children.forEach((child) => { child.parentElement = made; });
+  Object.defineProperty(made, 'textContent', { get: () => made.own + made.children.map((c) => c.textContent).join('') });
+  const below = () => made.children.flatMap((c) => [c, ...c.querySelectorAll('*')]);
+  made.querySelectorAll = (query) => below().filter((n) => query === '*' || query.split(',').map((q) => q.trim()).includes(n.tag));
+  made.getAttribute = (name) => made.attrs?.[name] ?? null;
+  return made;
+};
+const clicks = [];
+const button = (text, more = {}) => node('button', text, [], { __reactProps$a: { onClick: (event) => clicks.push([text, event.isTrusted]) }, ...more });
+
+test('stepsFor lists what a player would click for each action', () => {
+  assert.deepEqual(stepsFor('join', ['NiteSec']), [['menu', 'Factions'], ['row', 'NiteSec', 'Join!']]);
+  assert.deepEqual(stepsFor('work', ['NiteSec']), [['menu', 'Factions'], ['row', 'NiteSec', 'Details'], ['button', 'Hacking Contracts'], ['maybe', 'Do something else simultaneously']]);
+  assert.deepEqual(stepsFor('work', ['Tetrads', 'Field Work']).at(2), ['button', 'Field Work']);
+  assert.deepEqual(stepsFor('buy', ['NiteSec', 'Neural-Retention Enhancement']), [['menu', 'Factions'], ['row', 'NiteSec', 'Augments'], ['row', 'Neural-Retention Enhancement', 'Buy'], ['maybe', 'Purchase']]);
+  assert.deepEqual(stepsFor('install', []), [['menu', 'Augmentations'], ['button', 'Install Augmentations'], ['button', 'Confirm']]);
+  assert.deepEqual(stepsFor('travel', ['Aevum'], 'Volhaven'), [['menu', 'Travel'], ['city', 'Aevum'], ['maybe', 'Travel']]);
+  assert.deepEqual(stepsFor('travel', ['Aevum'], 'Aevum'), []); // already there
+  assert.deepEqual(stepsFor('ram', [], 'Sector-12'), [['menu', 'City'], ['place', 'Alpha Enterprises'], ['button', "Upgrade 'home' RAM"]]);
+  assert.deepEqual(stepsFor('ram', [], 'Volhaven').slice(0, 3), [['menu', 'Travel'], ['city', 'Sector-12'], ['maybe', 'Travel']]); // the vendor is in Sector-12
+  assert.deepEqual(stepsFor('tor', [], 'Sector-12').at(-1), ['button', 'Purchase TOR router']);
+  assert.equal(stepsFor('nothing', []), null);
+  assert.ok(Object.keys(ACTIONS).length >= 7);
+});
+
+test('rowButton finds the button that belongs to a name, not the one of a longer name', () => {
+  const row = (name) => node('div', '', [node('div', '', [button('Buy')]), node('p', name)]);
+  const doc = node('body', '', [node('div', '', [row('Signal Processors - Gen II'), row('Signal Processors - Gen I')]), button('Buy')]);
+  const found = rowButton(doc, 'Signal Processors - Gen I', 'Buy');
+  assert.equal(found.parentElement.parentElement.textContent, 'BuySignal Processors - Gen I');
+  assert.equal(rowButton(doc, 'Signal Processors - Gen III', 'Buy'), undefined);
+  assert.equal(rowButton(doc, 'Signal Processors - Gen I', 'Sell'), undefined);
+  const levels = node('body', '', [node('div', '', [button('Buy'), node('p', 'NeuroFlux Governor - Level 39')])]);
+  assert.equal(rowButton(levels, 'NeuroFlux Governor', 'Buy').own, 'Buy');
+});
+
+test('press calls the handler as a real click would and leaves disabled buttons alone', () => {
+  clicks.length = 0;
+  assert.equal(press(button('Join!')), true);
+  assert.deepEqual(clicks, [['Join!', true]]);
+  assert.equal(press(button('Buy', { disabled: true })), false);
+  assert.equal(press(node('span', 'x')), false);
+  assert.equal(press(undefined), false);
+});
+
+test('place and cityLetter find the spots of the two maps', () => {
+  const letter = (text) => node('span', text, [], { __reactProps$a: { onClick: () => {} } });
+  const doc = node('body', '', [node('span', 'T', [], { attrs: { 'aria-label': 'Alpha Enterprises' } }), node('span', 'A'), letter('A'), letter('V'), button('Powerhouse Gym')]);
+  assert.equal(place(doc, 'Alpha Enterprises').own, 'T');
+  assert.equal(place(doc, 'Powerhouse Gym').own, 'Powerhouse Gym'); // the list of a city without the drawn map
+  assert.equal(place(doc, 'Nowhere'), undefined);
+  assert.equal(typeof cityLetter(doc, 'Aevum').__reactProps$a.onClick, 'function'); // the letter that can be clicked, not the current city
+  assert.equal(cityLetter(doc, 'Ishima'), undefined);
+});
