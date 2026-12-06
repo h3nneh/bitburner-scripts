@@ -68,7 +68,7 @@ const liftOf = (ns, stats) => {
 };
 
 // The faction with the most reputation: NeuroFlux levels are bought there.
-const richest = (ns, factions) => factions.filter((name) => !NO_WORK.includes(name)).toSorted((a, b) => ns.singularity.getFactionRep(b) - ns.singularity.getFactionRep(a))[0];
+const richest = (ns, factions) => factions.toSorted((a, b) => ns.singularity.getFactionRep(b) - ns.singularity.getFactionRep(a))[0];
 
 const spendRest = (ns, factions) => {
   const sing = ns.singularity;

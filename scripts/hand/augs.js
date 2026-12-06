@@ -4,12 +4,15 @@
 // Args: JSON [[faction, augmentation], ...], the script to start after the install, the faction to
 // buy NeuroFlux levels from. Appends a line per call to data/hand-augs.txt.
 import { stepsFor } from '../lib/hands.js';
-import { carryOut, takePage, typeLater } from '../lib/screen.js';
+import { carryOut, page, takePage, typeLater } from '../lib/screen.js';
 import { guarded } from '../lib/guard.js';
 
 const OUT = 'data/hand-augs.txt';
 const NFG = 'NeuroFlux Governor';
 const MOST = 60; // purchases of one kind at most
+
+// What the page shows, for the log of a step that failed: headings and open dialogs.
+const seen = () => [...page().querySelectorAll('#root h4, #root h6, .MuiModal-root p')].map((element) => element.textContent.trim().slice(0, 40)).slice(0, 14).join(' | ');
 
 // Carries the steps out again and again until they fail; returns how often they worked and why it ended.
 const repeated = async (steps) => {
@@ -29,7 +32,7 @@ export const main = guarded('hand/augs.js', async (ns) => {
   const failed = [];
   for (const [faction, augmentation] of wanted) {
     const wrong = await carryOut(stepsFor('buy', [faction, augmentation]));
-    if (wrong !== null) failed.push(wrong);
+    if (wrong !== null) failed.push(`${augmentation}: ${wrong}; page shows ${seen()}`);
   }
   const levels = rest === '' ? 'no faction' : await repeated(() => stepsFor('buy', [rest, NFG]));
   const ram = await repeated(() => stepsFor('ram', [], ns.getPlayer().city));

@@ -5,7 +5,7 @@
 import { bootStep } from './lib/boot.js';
 import { statusFile } from './lib/status.js';
 
-const SPEED = ['boost.js', 100];
+const SPEED = ['boost.js', 1, 100]; // script, threads, time compression
 const MAIN = 'main.js';
 const CASINO = 'act/casino.js';
 const HAND = 'hand/do.js';

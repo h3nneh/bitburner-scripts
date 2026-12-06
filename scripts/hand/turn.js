@@ -13,7 +13,7 @@ import { augList, factionList } from '../lib/reads.js';
 import { carryOut, page, releasePage, takePage, typed } from '../lib/screen.js';
 import { statusFile, statusText } from '../lib/status.js';
 import { menuItem } from '../lib/ui.js';
-import { NO_WORK, chooseByWorth, chooseFaction } from '../lib/work.js';
+import { chooseByWorth, chooseFaction } from '../lib/work.js';
 import { guarded } from '../lib/guard.js';
 import { doorsToOpen, openDoors } from './backdoor.js';
 
@@ -24,6 +24,7 @@ const SPEED_FILE = 'speed.txt';
 const INFIL_FILE = 'data/infil.txt'; // the faction the infiltrations pay into (infil.js)
 const WORTH_FILE = 'data/worth.txt';
 const INSTALL_FILE = 'data/install.txt';
+const GANG_FILE = 'data/gang.txt'; // the gang's faction, where there is a gang
 const SAVE_FILE = 'data/save.txt'; // money fleet.js must leave for augmentations
 const FLAG = 'data/liquidate.txt'; // 'sell' asks the stock daemon to sell everything, it answers 'done'
 const VALUE_FILE = 'data/stocks-value.txt';
@@ -75,17 +76,18 @@ const judge = (ns, world, { player, installed, minutes, sf11, put }) => {
   const offers = offersFrom(world.factions, world.lists, joined.some((f) => f.name === DAEDALUS) ? STAT_WEIGHTS : undefined);
   const owned = ownedFrom(world.lists, installed);
   const worthOf = Object.fromEntries(offers.map((o) => [o.name, o.value]));
+  const closed = [ns.read(GANG_FILE)].filter((name) => name !== ''); // a gang's faction takes neither work nor infiltration reputation
   const needs = repNeeds(world.factions, offers, owned, worthOf);
   const verdict = installPlan({ factions: world.factions, offers, owned, installed, money: player.money, minutes, skills: player.skills, fed: ns.read(INFIL_FILE), sf11 });
   const collect = verdict.state === 'collect';
-  const fed = (collect ? chooseFaction(needs, [], true) : chooseByWorth(needs, []))?.name ?? '';
+  const fed = (collect ? chooseFaction(needs, closed, true) : chooseByWorth(needs, closed))?.name ?? '';
   put(INFIL_FILE, fed);
   put(WORTH_FILE, JSON.stringify(worthOf));
   put(INSTALL_FILE, verdict.state);
   put(SAVE_FILE, verdict.save > 0 ? String(verdict.save) : '');
-  const work = chooseFaction(needs, [], collect)?.name ?? null;
+  const work = chooseFaction(needs, closed, collect)?.name ?? null;
   const city = cityToVisit({ money: player.money, joined: joined.map((f) => f.name), wanted: cityFactionsWanted(owned), city: player.city, hacking: player.skills.hacking });
-  const richest = joined.filter((f) => !NO_WORK.includes(f.name)).toSorted((a, b) => b.rep - a.rep)[0]?.name ?? '';
+  const richest = joined.filter((f) => !closed.includes(f.name)).toSorted((a, b) => b.rep - a.rep)[0]?.name ?? ''; // NeuroFlux levels are bought where the reputation is highest
   const rows = [['installed', installed.length], ['queued', verdict.names.length - verdict.plan.length], ['affordable now', verdict.plan.map((p) => p.name).join(', ') || '-'], ['minutes since install', Math.round(minutes)], ['waiting for', verdict.pending.join(', ') || '-'], ['installing', verdict.go ? 'yes' : 'no'], ['infiltrations pay', fed || '-'], ['player works for', work ?? '-'], ['pages read', `${Math.round(world.minutes)} min into the BitNode`]];
   put(statusFile('augs'), statusText(rows, Date.now()));
   return { verdict, work, city, richest };
