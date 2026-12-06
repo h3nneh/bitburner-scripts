@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LOCATIONS, chooseTarget, demand, difficulty, pace, repOf, solve, standing } from './infil.js';
+import { LOCATIONS, chooseTarget, demand, difficulty, overheadAfter, pace, repOf, solve, standing } from './infil.js';
 
 // Replays keys against the rules of the game's grid minigames: the cursor wraps around.
 const walk = ({ x, y, width, height }, keys) =>
@@ -105,6 +105,31 @@ test('chooseTarget takes the location that pays most among those that are not to
   assert.equal(chooseTarget({ stats: 20000, intelligence: 119, city: 'Sector-12', canTravel: true }).name, 'ECorp');
   assert.equal(chooseTarget({ stats: 0, intelligence: 0, city: 'Chongqing', canTravel: false }), null);
   assert.ok(start.rate > 0 && start.period > 0);
+});
+
+test('chooseTarget never plans a pause longer than the market asks for, however long a run takes', () => {
+  const nwo = chooseTarget({ stats: 3000, intelligence: 0, city: 'Volhaven', canTravel: true, overhead: 4 });
+  const market = pace({ levels: 50, busy: 0 });
+  assert.equal(nwo.name, 'NWO');
+  assert.equal(nwo.period, market.seconds);
+  const unhurried = (repOf({ levels: 50, security: 8.53 }, 0) * market.floors) / 50;
+  assert.ok(nwo.rate < unhurried && nwo.rate > 0.9 * unhurried, `${nwo.rate} of ${unhurried}`);
+  const slow = chooseTarget({ stats: 3000, intelligence: 0, city: 'Volhaven', canTravel: true, overhead: 60 });
+  assert.equal(slow.period, market.seconds);
+  assert.ok(slow.rate < nwo.rate);
+  const quick = chooseTarget({ stats: 5, intelligence: 119, city: 'Sector-12', canTravel: true, overhead: 4 });
+  assert.equal(quick.period, pace({ levels: 15, busy: 0 }).seconds);
+  assert.ok(Math.abs(quick.rate - (repOf({ levels: 15, security: 3.59 }, 119) * pace({ levels: 15, busy: 0 }).floors) / 15) < 1e-9);
+});
+
+test('overheadAfter follows the measured runs slowly and never falls below zero', () => {
+  const floors = overheadAfter({ overhead: 0, seconds: 100, levels: 15 }) - overheadAfter({ overhead: 0, seconds: 100, levels: 16 });
+  assert.ok(floors > 0.2 && floors < 0.5, String(floors)); // a fifth of the seconds one floor takes
+  const base = 15 * 5 * floors; // what the floors of the run take
+  assert.ok(Math.abs(overheadAfter({ overhead: 4, seconds: base + 4, levels: 15 }) - 4) < 1e-9);
+  assert.ok(Math.abs(overheadAfter({ overhead: 4, seconds: base + 14, levels: 15 }) - 6) < 1e-9);
+  assert.equal(overheadAfter({ overhead: 0, seconds: 1, levels: 15 }), 0);
+  assert.ok(overheadAfter({ overhead: 10, seconds: 1, levels: 15 }) < 10);
 });
 
 test('LOCATIONS knows every city of the game', () => {

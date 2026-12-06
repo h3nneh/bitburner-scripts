@@ -44,7 +44,9 @@ const TOO_SECURE = 3.5; // difficulty from which the game kills the player at th
 const REFERENCE_STATS = 465; // stats the game assumes for the reward
 const DECAY = 0.02; // per second: the market forgets the floors of earlier infiltrations (half-life 35 s)
 const DEMAND_FACTOR = 1e-3;
-const FLOOR_SECONDS = 1.7; // countdown plus the waiting some games force
+const FLOOR_SECONDS = 1.6; // countdown plus the waiting some games force, measured at time compression x100
+export const OVERHEAD = 3; // seconds besides the floors (entering, trading), measured at time compression x100
+const OVERHEAD_WEIGHT = 0.2; // of the newest run in the estimate
 const LONGEST_PAUSE = 300;
 const STEPS = { '↑': 'w', '↓': 's', '←': 'a', '→': 'd' };
 const CLOSING = { '[': ']', '<': '>', '(': ')', '{': '}' };
@@ -84,13 +86,19 @@ export const pace = ({ levels, busy }) => {
 
 // The location that brings most reputation per second, or null: { name, city, levels, period, rate }.
 // overhead: seconds an infiltration takes besides its floors (entering, drawing, trading).
-export const chooseTarget = ({ stats, intelligence, city, canTravel, overhead = 10 }) => {
+// period: the wanted time between two starts. A run that takes longer is followed by the next at once,
+// so the rate counts the time the runs take, while the pause follows the market alone.
+export const chooseTarget = ({ stats, intelligence, city, canTravel, overhead = OVERHEAD }) => {
   const rated = LOCATIONS.filter(([, where, , security]) => (canTravel || where === city) && rawDifficulty(security, stats, intelligence) < TOO_SECURE).map(([name, where, levels, security]) => {
     const plan = pace({ levels, busy: levels * FLOOR_SECONDS + overhead });
-    return { name, city: where, levels, period: plan.seconds, rate: (repOf({ levels, security }, intelligence) * plan.part) / plan.seconds };
+    return { name, city: where, levels, period: pace({ levels, busy: 0 }).seconds, rate: (repOf({ levels, security }, intelligence) * plan.part) / plan.seconds };
   });
   return rated.reduce((best, option) => (best === null || option.rate > best.rate ? option : best), null);
 };
+
+// The overhead after a run of `levels` floors that took `seconds`: follows the measurements slowly,
+// because a single run is short or long by the luck of its minigames.
+export const overheadAfter = ({ overhead, seconds, levels }) => Math.max(0, overhead + (seconds - levels * FLOOR_SECONDS - overhead) * OVERHEAD_WEIGHT);
 
 // Keys that move a cursor on a grid that wraps around by (dx, dy), the short way.
 const strides = (delta, size, forward, back) => {
