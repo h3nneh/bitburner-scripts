@@ -75,6 +75,11 @@ export const enter = (doc, command) => {
   return false;
 };
 
+const WAYS_OUT = ['Sell for', 'Cancel Infiltration', 'Do something else simultaneously', 'Cancel'];
+// The button that leaves a page without a side bar (a won or stuck infiltration, focused work), or
+// undefined when the side bar is there or nothing leads out.
+export const wayOut = (doc) => (menuItem(doc, 'Terminal') !== undefined ? undefined : WAYS_OUT.map((start) => buttonWith(doc, start)).find((button) => button !== undefined));
+
 // One turn of the browser's task queue: the page draws in such turns, however fast the game time runs.
 export const turn = (scope) =>
   new Promise((resolve) => {

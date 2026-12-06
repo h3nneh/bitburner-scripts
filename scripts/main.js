@@ -42,8 +42,6 @@ const SINGULARITY = ['singularity'];
 const NEEDS = {
   'bladeburner.js': ['bladeburner'],
   'corp.js': ['corporation'],
-  'act/casino.js': SINGULARITY,
-  'infil.js': SINGULARITY,
   'act/stanek.js': ['stanek'],
   'act/programs.js': SINGULARITY,
   'act/home.js': SINGULARITY,

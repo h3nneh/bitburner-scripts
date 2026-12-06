@@ -84,3 +84,8 @@ test('a crime is started at the slums of whatever city, then left running in the
   assert.deepEqual(stepsFor('crime', ['Shoplift'], 'Volhaven'), [['menu', 'City'], ['place', 'The Slums'], ['button', 'Shoplift'], ['maybe', 'Do something else simultaneously']]);
   assert.deepEqual(stepsFor('crime', [], 'Aevum')[2], ['button', 'Shoplift']);
 });
+
+test('visit goes to a location of a city, with a trip when the player is elsewhere', () => {
+  assert.deepEqual(stepsFor('visit', ['Aevum', 'ECorp'], 'Aevum'), [['menu', 'City'], ['place', 'ECorp']]);
+  assert.deepEqual(stepsFor('visit', ['Volhaven', 'OmniTek Incorporated'], 'Aevum'), [['menu', 'Travel'], ['city', 'Volhaven'], ['maybe', 'Travel'], ['menu', 'City'], ['place', 'OmniTek Incorporated']]);
+});

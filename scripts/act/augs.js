@@ -1,13 +1,13 @@
 // One-shot: buys augmentations when a worthwhile batch is affordable and then installs them.
 import { GOVERNOR_GAIN, NFG, RED_PILL, STAT_WEIGHTS, available, detours, statDetour, gameClock, governorLevels, hackingGain, installState, MIN_GAIN, PENDING_GAIN, pendingAugs, savesFor, waitsForGraft, planPurchases, priceStep, shouldInstall, statGain, stocksClear, worth } from '../lib/augs.js';
 import { chooseTarget } from '../lib/infil.js';
+import { HANDS_FILE } from '../lib/caps.js';
 import { NO_WORK } from '../lib/work.js';
 import { multRows } from '../lib/planrows.js';
 import { statusFile, statusText } from '../lib/status.js';
 import { guarded } from '../lib/guard.js';
 
 const RESTART = 'main.js';
-const HANDS_FILE = 'data/hands.txt'; // not empty: buy and install through the game's page (rehearsal of the mode without Singularity)
 const HAND_AUGS = 'hand/augs.js';
 const STOCKS = 'stocks.js';
 const FLAG = 'data/liquidate.txt'; // 'sell' asks the stock daemon to sell everything, it answers 'done'

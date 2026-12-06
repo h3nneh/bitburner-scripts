@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { capabilities, lacking } from './caps.js';
+import { capabilities, lacking, byHand, played } from './caps.js';
 
 const reset = (currentNode, owned = {}, bitNodeOptions = {}) => ({ currentNode, ownedSF: new Map(Object.entries(owned).map(([n, level]) => [Number(n), level])), bitNodeOptions });
 
@@ -41,4 +41,13 @@ test('lacking names the Source-Files a script still needs', () => {
   assert.deepEqual(lacking(['singularity'], caps), []);
   assert.deepEqual(lacking(['singularity', 'grafting', 'gang'], caps), ['SF10', 'SF2']);
   assert.deepEqual(lacking([], caps), []);
+});
+
+test('byHand: without the Singularity API, or in a rehearsal, the suite plays through the game\'s page', () => {
+  assert.equal(byHand({ singularity: true }, ''), false);
+  assert.equal(byHand({ singularity: false }, ''), true);
+  assert.equal(byHand({ singularity: true }, '1'), true); // data/hands.txt set: a rehearsal
+  assert.equal(byHand({}, ''), false); // nothing known yet
+  assert.deepEqual(played({ singularity: true, gang: true }, '1'), { singularity: false, gang: true });
+  assert.deepEqual(played({ singularity: true, gang: true }, ''), { singularity: true, gang: true });
 });

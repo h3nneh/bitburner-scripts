@@ -2,7 +2,7 @@
 // real one and the waiting. Page access through globalThis costs no RAM.
 import { BOOST_KEY } from './boost.js';
 import { free } from './hands.js';
-import { buttonWith, cityLetter, enter, menuItem, place, press, rowButton } from './ui.js';
+import { buttonWith, cityLetter, enter, menuItem, place, press, rowButton, wayOut } from './ui.js';
 
 const DRAW_MS = 20; // real time between two looks at the page
 const POLL_MS = 200; // game time
@@ -63,7 +63,14 @@ export const takePage = async (ns) => {
     if (menuItem(page(), 'Terminal') !== undefined) return true;
     await ns.sleep(POLL_MS);
   }
-  return false;
+  return leave(); // nobody is playing what the page shows
+};
+
+// Leaves a page without a side bar that nobody looks after; true when the side bar is back.
+export const leave = async () => {
+  const out = wayOut(page());
+  if (out !== undefined) press(out);
+  return (await until(() => menuItem(page(), 'Terminal'))) !== null;
 };
 
 const LATER_MS = 100; // real time

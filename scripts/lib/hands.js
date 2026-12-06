@@ -14,8 +14,9 @@ const VENDOR_CITY = 'Sector-12';
 const CASINO = 'Iker Molina Casino';
 const CASINO_CITY = 'Aevum';
 const trip = (city) => [['menu', 'Travel'], ['city', city], ['maybe', 'Travel']];
-// The way to the vendor: a trip first unless the player is there (`from`: the player's city).
-const vendor = (from, button) => [...(from === VENDOR_CITY ? [] : trip(VENDOR_CITY)), ['menu', 'City'], ['place', VENDOR], ['button', button]];
+// The way to a location: a trip first unless the player is in its city (`from`: the player's city).
+const visit = (from, city, name) => [...(from === city ? [] : trip(city)), ['menu', 'City'], ['place', name]];
+const vendor = (from, button) => [...visit(from, VENDOR_CITY, VENDOR), ['button', button]];
 
 // Each action: (from, ...args) -> steps; from is the city the player is in.
 export const ACTIONS = {
@@ -28,7 +29,8 @@ export const ACTIONS = {
   cores: (from) => vendor(from, "Upgrade 'home' cores"),
   tor: (from) => vendor(from, 'Purchase TOR router'),
   crime: (from, kind = 'Shoplift') => [['menu', 'City'], ['place', 'The Slums'], ['button', kind], ['maybe', UNFOCUS]],
-  casino: (from) => [...(from === CASINO_CITY ? [] : trip(CASINO_CITY)), ['menu', 'City'], ['place', CASINO]],
+  visit: (from, city, name) => visit(from, city, name),
+  casino: (from) => visit(from, CASINO_CITY, CASINO),
 };
 
 // The steps of an action for a player in the city `from`, or null when there is no such action.

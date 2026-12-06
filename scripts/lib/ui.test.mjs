@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buttonWith, enter, fill, lastLines, linesAfter, menuItem, propsOf, shown, submit } from './ui.js';
+import { buttonWith, enter, fill, lastLines, wayOut, linesAfter, menuItem, propsOf, shown, submit } from './ui.js';
 
 const element = (text, more = {}) => ({ textContent: text, ...more });
 const fakePage = (found) => ({ querySelectorAll: (query) => found[query] ?? [], getElementById: (id) => found[`#${id}`] ?? null });
@@ -64,4 +64,15 @@ test('enter sends a command however the page stands: opens the terminal, types, 
   assert.deepEqual(sent, ['run main.js']);
   assert.deepEqual(clicks, ['Terminal']);
   assert.equal(enter(fakePage({}), 'run main.js'), false); // no side bar either: wait
+});
+
+test('wayOut is the button that leaves a page without a side bar: a finished or stuck infiltration, focused work', () => {
+  const menu = element('Terminal');
+  const buttons = (...texts) => texts.map((text) => element(text));
+  assert.equal(wayOut(fakePage({ '.MuiListItemButton-root': [menu], button: buttons('Cancel') })), undefined); // nothing to leave
+  assert.equal(wayOut(fakePage({ button: buttons('Trade for 14.500k reputation', 'Sell for $8.273b', 'Quit') })).textContent, 'Sell for $8.273b');
+  assert.equal(wayOut(fakePage({ button: buttons('Cancel Infiltration') })).textContent, 'Cancel Infiltration');
+  assert.equal(wayOut(fakePage({ button: buttons('Start', 'Cancel') })).textContent, 'Cancel');
+  assert.equal(wayOut(fakePage({ button: buttons('Stop Faction work', 'Do something else simultaneously') })).textContent, 'Do something else simultaneously');
+  assert.equal(wayOut(fakePage({ button: buttons('Focus') })), undefined);
 });
