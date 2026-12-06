@@ -101,4 +101,5 @@ test('detourFaction names the faction of the detour that is nearest to its reput
   assert.equal(detourFaction({ Syndicate: 300e3, Tetrads: 40e3 }, factions), 'Syndicate');
   assert.equal(detourFaction({ Tetrads: 40e3, Gone: 1e6 }, factions), null);
   assert.equal(detourFaction({}, factions), null);
+  assert.equal(detourFaction({ Bladeburners: 60e3 }, [{ name: 'Bladeburners', rep: 5e3 }]), null); // takes no reputation from infiltrations
 });

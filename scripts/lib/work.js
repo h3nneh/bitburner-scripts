@@ -1,6 +1,7 @@
 // Pure choice of what the player works on. No ns calls in here.
 
-const NO_WORK = ['Bladeburners', 'Church of the Machine God', 'Shadows of Anarchy'];
+// Factions that take no work and no reputation from infiltrations.
+export const NO_WORK = ['Bladeburners', 'Church of the Machine God', 'Shadows of Anarchy'];
 const FIRST = 'Daedalus'; // its red pill ends the BitNode, so it never waits behind other factions
 
 // faction: { name, rep, goals: reputation requirements of the augmentations still wanted }
@@ -40,7 +41,7 @@ export const chooseByWorth = (factions, excluded = []) => {
 // levels: { faction: reputation to reach } (statDetour in lib/augs.js). The joined faction that still
 // lacks its level and is nearest to it, or null.
 export const detourFaction = (levels, factions) => {
-  const open = factions.filter((f) => levels[f.name] !== undefined && f.rep < levels[f.name]);
+  const open = factions.filter((f) => !NO_WORK.includes(f.name) && levels[f.name] !== undefined && f.rep < levels[f.name]);
   return open.toSorted((a, b) => levels[a.name] - a.rep - (levels[b.name] - b.rep))[0]?.name ?? null;
 };
 

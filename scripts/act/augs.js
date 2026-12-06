@@ -1,6 +1,7 @@
 // One-shot: buys augmentations when a worthwhile batch is affordable and then installs them.
 import { GOVERNOR_GAIN, NFG, RED_PILL, STAT_WEIGHTS, available, detours, statDetour, gameClock, governorLevels, hackingGain, installState, MIN_GAIN, PENDING_GAIN, pendingAugs, savesFor, waitsForGraft, planPurchases, priceStep, shouldInstall, statGain, stocksClear, worth } from '../lib/augs.js';
 import { chooseTarget } from '../lib/infil.js';
+import { NO_WORK } from '../lib/work.js';
 import { multRows } from '../lib/planrows.js';
 import { statusFile, statusText } from '../lib/status.js';
 import { guarded } from '../lib/guard.js';
@@ -94,7 +95,7 @@ export const main = guarded('act/augs.js', async (ns) => {
   const batch = batchGain(ns, { plan, queued, offers, factions });
   const gain = batch.hacking;
   const lift = liftOf(ns, batch.stats);
-  const detour = statDetour({ offers, owned, planned: names, closed: [ns.read(GANG_FILE)] });
+  const detour = statDetour({ offers, owned, planned: names, closed: [ns.read(GANG_FILE), DAEDALUS, ...NO_WORK] }); // Daedalus' own reputation is what the detour saves
   const detouring = detours({ daedalus, levels: detour.levels, lift, reached: liftOf(ns, batch.stats + detour.gain), level: ns.getHackingLevel(), installed, required });
   ns.write(DETOUR_FILE, detouring ? JSON.stringify(detour.levels) : '', 'w');
   const near = pendingAugs({ offers, owned, planned: names, fed: ns.read(FED_FILE) });
