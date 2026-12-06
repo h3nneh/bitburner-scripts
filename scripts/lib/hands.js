@@ -27,6 +27,7 @@ export const ACTIONS = {
   ram: (from) => vendor(from, "Upgrade 'home' RAM"),
   cores: (from) => vendor(from, "Upgrade 'home' cores"),
   tor: (from) => vendor(from, 'Purchase TOR router'),
+  crime: (from, kind = 'Shoplift') => [['menu', 'City'], ['place', 'The Slums'], ['button', kind], ['maybe', UNFOCUS]],
   casino: (from) => [...(from === CASINO_CITY ? [] : trip(CASINO_CITY)), ['menu', 'City'], ['place', CASINO]],
 };
 

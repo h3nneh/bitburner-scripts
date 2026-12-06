@@ -79,3 +79,8 @@ test('the casino is entered on the city map of Aevum, after a trip when the play
   assert.deepEqual(stepsFor('casino', [], 'Aevum'), [['menu', 'City'], ['place', 'Iker Molina Casino']]);
   assert.deepEqual(stepsFor('casino', [], 'Sector-12'), [['menu', 'Travel'], ['city', 'Aevum'], ['maybe', 'Travel'], ['menu', 'City'], ['place', 'Iker Molina Casino']]);
 });
+
+test('a crime is started at the slums of whatever city, then left running in the background', () => {
+  assert.deepEqual(stepsFor('crime', ['Shoplift'], 'Volhaven'), [['menu', 'City'], ['place', 'The Slums'], ['button', 'Shoplift'], ['maybe', 'Do something else simultaneously']]);
+  assert.deepEqual(stepsFor('crime', [], 'Aevum')[2], ['button', 'Shoplift']);
+});
