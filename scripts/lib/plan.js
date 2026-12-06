@@ -169,12 +169,22 @@ export const xpTarget = (servers, level) => {
 
 const DAEDALUS_LEVEL = 2500; // hacking level at which Daedalus invites
 const LAST_SERVER = 'w0r1d_d43m0n'; // appears with the red pill; hacking it ends the BitNode
-const XP_SHARES = { below: 0.4, above: 0.05 };
+const XP_SHARES = { last: 0.7, near: 0.4, far: 0.4, enough: 0.05 };
+const XP_NEAR = 0.8; // share of the level asked for from which this install window can reach it
 
-// Share of all threads that train hacking experience: the hacking level gates both steps to the end
-// of the BitNode, and a thread that only trains earns many times the experience of one in a wave.
-export const needsXp = ({ level, servers }) => level < Math.max(DAEDALUS_LEVEL, servers.find((s) => s.host === LAST_SERVER)?.reqHack ?? 0);
-export const xpShare = (facts) => (needsXp(facts) ? XP_SHARES.below : XP_SHARES.above);
+// The hacking level gates both steps to the end of the BitNode, and a thread that only trains earns
+// many times the experience of one in a wave. But every install wipes the experience: 'far' below the
+// level it only raises the income of this window, 'near' it is what the run waits for, and in the
+// 'last' step (the red pill is installed) nothing else is left to wait for.
+export const xpPhase = ({ level, servers }) => {
+  const last = servers.find((s) => s.host === LAST_SERVER)?.reqHack;
+  if (last !== undefined) return level < last ? 'last' : 'enough';
+  if (level >= DAEDALUS_LEVEL) return 'enough';
+  return level >= DAEDALUS_LEVEL * XP_NEAR ? 'near' : 'far';
+};
+export const needsXp = (facts) => xpPhase(facts) !== 'enough';
+// Share of all threads that train hacking experience.
+export const xpShare = (facts) => XP_SHARES[xpPhase(facts)];
 
 const TOP_UP = 0.1; // share of the wanted threads that has to be missing before more are started
 const TRIM = 1.25; // share of the wanted threads above which the trainers start over

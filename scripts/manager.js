@@ -2,7 +2,7 @@
 // from every rooted server against the best targets; a share of the threads trains hacking experience.
 // Start: `run manager.js [home reserve GB] [notrain]`.
 import { crawl, routes } from './lib/net.js';
-import { SPACING_MS, THREAD_RAM, allocate, buildPool, jobs, planWave, poolSize, rankTargets, slotsFor, spareSlots, waveSize, waveSpan, needsXp, trainerPlan, xpShare, xpTarget } from './lib/plan.js';
+import { SPACING_MS, THREAD_RAM, allocate, buildPool, jobs, planWave, poolSize, rankTargets, slotsFor, spareSlots, waveSize, waveSpan, trainerPlan, xpPhase, xpShare, xpTarget } from './lib/plan.js';
 import { specRows } from './lib/specs.js';
 import { statusFile, statusText } from './lib/status.js';
 import { guarded } from './lib/guard.js';
@@ -13,6 +13,8 @@ const MAX_OFFSET_MS = 600000; // longest extra delay for a wave appended behind 
 const REP_WORKER = 'w/rep.js'; // raises the reputation gain of faction work while it runs
 const REP_RAM = 4;
 const REP_PART = 0.2; // share of the idle threads that boost reputation (the boost grows only with their logarithm)
+// The experience row of the status: fleet.js buys servers for experience only while it says 'training'.
+const XP_ROW = { last: 'training', near: 'training', far: 'building', enough: 'enough' };
 const TRAINER = 'w/train.js'; // weakens in a loop for experience
 const XP_TAG = 'xp'; // last argument of these workers, tells them apart from the waves
 const CHARGE_WORKER = 'w/charge.js'; // charges one fragment of Stanek's Gift
@@ -127,7 +129,10 @@ const doors = (ns, servers) => {
     .map((s) => ({ host: s.host, root: s.root, reqHack: s.reqHack, path: paths[s.host].slice(1) }));
 };
 
-const report = (ns, servers, level, targets, end, now) => {
+// Share (%) of the threads the trainers leave that is in use: what fleet.js buys servers by.
+const wavesUse = (status, training) => Math.round((100 * Math.max(0, status.capacity - status.free - training)) / Math.max(1, status.capacity - training));
+
+const report = (ns, servers, level, targets, end, now, training = 0) => {
   const rows = targets.slice(0, 8).map((t) => ({
     host: t.host,
     money: Math.round((100 * t.money) / t.maxMoney),
@@ -151,7 +156,7 @@ const report = (ns, servers, level, targets, end, now) => {
   };
   ns.write(STATUS, JSON.stringify(status), 'w');
   const lines = rows.filter((r) => r.threads > 0).map((r) => [r.host, `${r.money} % money, +${r.sec} sec, ${r.threads} threads in ${r.flights.length} waves`]);
-  const head = [['rooted', `${status.rooted}/${status.servers}`], ['threads', `${status.capacity - status.free}/${status.capacity} busy`], ['waves', status.waves], ['experience', needsXp({ level, servers }) ? 'training' : 'enough']];
+  const head = [['rooted', `${status.rooted}/${status.servers}`], ['threads', `${status.capacity - status.free}/${status.capacity} busy`], ['waves', status.waves], ['waves use', `${wavesUse(status, training)} % of their threads`], ['experience', XP_ROW[xpPhase({ level, servers })]]];
   ns.write(statusFile('hack'), statusText([...head, ...lines], now), 'w');
 };
 
@@ -208,7 +213,7 @@ export const tick = (ns, state, now) => {
   // Game-time clock: advances `scale` times faster than real time, also across speed changes.
   const clock = (state.clock ?? 0) + (now - (state.at ?? now)) * scale;
   const end = targets.reduce((acc, target) => engage(ns, acc, target, clock), start);
-  report(ns, servers, level, targets, end, now);
+  report(ns, servers, level, targets, end, now, training);
   const home = JSON.parse(ns.read(HOME_FILE) || 'null');
   ns.write(statusFile('specs'), statusText(specRows({ servers, home, training, capacity, busy: capacity - poolSize(end.pool) }), now), 'w');
   const extras = useSpare(ns, [...kept.placed, ...allocate(end.pool, end.owed).rest], state);
@@ -218,6 +223,8 @@ export const tick = (ns, state, now) => {
 /** @param {NS} ns */
 export const main = guarded('manager.js', async (ns) => {
   ns.disableLog('ALL');
+  // Trainers of an earlier manager would run on unseen and keep their threads.
+  crawl((host) => ns.scan(host)).forEach((host) => ns.ps(host).filter((proc) => proc.filename === TRAINER).forEach((proc) => ns.kill(proc.pid)));
   let state = { ready: [], wave: 0, reserve: Number(ns.args[0] ?? HOME_RESERVE), train: ns.args[1] !== 'notrain' };
   while (true) {
     state = tick(ns, state, Date.now());

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SPACING_MS, STEP_MS, jobs, slotsFor, waveSpan, spareSlots, allocate, appraise, buildPool, delays, planWave, poolSize, rankTargets, score, waveSize, needsXp, xpShare, xpTarget, trainerPlan } from './plan.js';
+import { SPACING_MS, STEP_MS, jobs, slotsFor, waveSpan, spareSlots, allocate, appraise, buildPool, delays, planWave, poolSize, rankTargets, score, waveSize, needsXp, xpShare, xpTarget, trainerPlan, xpPhase } from './plan.js';
 
 const server = (over = {}) => ({
   host: 'x', root: true, maxRam: 16, usedRam: 0, maxMoney: 1e6, money: 1e6, sec: 5, minSec: 5, reqHack: 1, ports: 0, ...over,
@@ -209,7 +209,7 @@ test('xpShare reserves many threads for experience below the level the BitNode a
   const daemon = { host: 'w0r1d_d43m0n', reqHack: 3600 };
   assert.equal(xpShare({ level: 1700, servers: [] }), 0.4);
   assert.equal(xpShare({ level: 2500, servers: [] }), 0.05);
-  assert.equal(xpShare({ level: 2500, servers: [daemon] }), 0.4);
+  assert.equal(xpShare({ level: 2500, servers: [daemon] }), 0.7);
   assert.equal(xpShare({ level: 3600, servers: [daemon] }), 0.05);
 });
 
@@ -230,4 +230,17 @@ test('trainerPlan keeps running trainers, tops them up and starts over when the 
   assert.deepEqual(trainerPlan({ alive, host: 'b', trained: 'a', wanted: 100 }), { keep: [], stop: alive, missing: 100 });
   assert.deepEqual(trainerPlan({ alive: [], host: null, trained: undefined, wanted: 100 }), { keep: [], stop: [], missing: 0 });
   assert.deepEqual(trainerPlan({ alive: [], host: 'a', trained: undefined, wanted: 100 }), { keep: [], stop: [], missing: 100 });
+});
+
+test('xpPhase tells how much the hacking experience of this install window is worth', () => {
+  const daemon = { host: 'w0r1d_d43m0n', reqHack: 5000 };
+  // Far below the level Daedalus asks for, an install will wipe the experience before it counts.
+  assert.equal(xpPhase({ level: 1500, servers: [] }), 'far');
+  assert.equal(xpPhase({ level: 2000, servers: [] }), 'near');
+  assert.equal(xpPhase({ level: 2500, servers: [] }), 'enough');
+  // With the red pill installed nothing but the level is left to wait for.
+  assert.equal(xpPhase({ level: 2600, servers: [daemon] }), 'last');
+  assert.equal(xpPhase({ level: 5000, servers: [daemon] }), 'enough');
+  assert.equal(xpShare({ level: 2600, servers: [daemon] }), 0.7);
+  assert.equal(xpShare({ level: 1500, servers: [] }), 0.4);
 });

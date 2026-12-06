@@ -47,3 +47,10 @@ test('wantsMore always asks for servers while threads train hacking experience',
   assert.equal(wantsMore([['threads', '10/1000 busy'], ['experience', 'training']]), true);
   assert.equal(wantsMore([['threads', '10/1000 busy'], ['experience', 'enough']]), false);
 });
+
+test('wantsMore counts the threads the waves use among those the trainers leave them', () => {
+  // Trainers always fill their share: 8300 of 10000 threads are busy, but the waves use only 4300 of their 6000.
+  assert.equal(wantsMore([['threads', '8300/10000 busy'], ['waves use', '72 % of their threads'], ['experience', 'building']]), false);
+  assert.equal(wantsMore([['threads', '9000/10000 busy'], ['waves use', '83 % of their threads'], ['experience', 'building']]), true);
+  assert.equal(wantsMore([['threads', '5000/10000 busy'], ['waves use', '17 % of their threads'], ['experience', 'training']]), true);
+});
