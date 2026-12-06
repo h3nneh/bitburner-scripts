@@ -16,3 +16,11 @@ const upgrade = (view) => {
 // view: { budget, owned: [{host, ram}], limit, maxRam, minRam, cost(ram), upgradeCost(host, ram) }
 // Fills the free slots with the largest affordable servers, then grows the smallest one.
 export const nextMove = (view) => (view.owned.length < view.limit ? buy(view) : upgrade(view));
+
+const BUSY_ENOUGH = 0.8; // share of the threads in use below which more servers would only stand idle
+
+// rows: the status rows of the hack manager (or null while it has not reported).
+export const wantsMore = (rows) => {
+  const [busy, total] = (rows?.find(([label]) => label === 'threads')?.[1] ?? '').split(/[/ ]/).map(Number);
+  return !(total > 0) || busy / total >= BUSY_ENOUGH;
+};

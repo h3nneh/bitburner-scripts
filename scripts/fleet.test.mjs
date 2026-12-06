@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { main, step } from './fleet.js';
 
-const fakeNs = ({ money = 1e6, names = [], args = [], maxSleeps = 0 } = {}) => {
-  const state = { money, rams: Object.fromEntries(names.map((n) => [n, 8])), bought: [], upgraded: [] };
+const fakeNs = ({ money = 1e6, names = [], args = [], maxSleeps = 0, files = {} } = {}) => {
+  const state = { money, files, rams: Object.fromEntries(names.map((n) => [n, 8])), bought: [], upgraded: [] };
   let sleeps = 0;
   return {
     state,
@@ -31,6 +31,7 @@ const fakeNs = ({ money = 1e6, names = [], args = [], maxSleeps = 0 } = {}) => {
         return true;
       },
     },
+    read: (file) => state.files?.[file] ?? '',
     sleep: async () => {
       sleeps += 1;
       if (sleeps > maxSleeps) throw new Error('stop');
@@ -56,4 +57,10 @@ test('main keeps spending down to the reserve, then sleeps', async () => {
   await assert.rejects(main(ns), /stop/);
   assert.deepEqual(ns.state.bought, [['c-0', 32], ['c-1', 8]]);
   assert.ok(ns.state.money >= 500000);
+});
+
+test('main buys nothing while the hack manager reports idle threads', async () => {
+  const ns = fakeNs({ money: 3e6, args: [1, 500000], files: { 'status/hack.txt': JSON.stringify({ at: 0, rows: [['threads', '10/1000 busy']] }) } });
+  await assert.rejects(main(ns), /stop/);
+  assert.deepEqual(ns.state.bought, []);
 });
