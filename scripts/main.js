@@ -17,6 +17,7 @@ const DAEMONS = [
   ['go.js', 512],
 ];
 const ACTIONS = [
+  'act/casino.js',
   'act/stanek.js',
   'act/programs.js',
   'act/home.js',
@@ -37,6 +38,7 @@ const SINGULARITY = ['singularity'];
 const NEEDS = {
   'bladeburner.js': ['bladeburner'],
   'corp.js': ['corporation'],
+  'act/casino.js': SINGULARITY,
   'act/stanek.js': ['stanek'],
   'act/programs.js': SINGULARITY,
   'act/home.js': SINGULARITY,

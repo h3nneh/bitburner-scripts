@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chooseFaction, missingRep } from './work.js';
+import { chooseFaction, missingRep, nextRep } from './work.js';
 
 const faction = (name, rep, goals) => ({ name, rep, goals });
 
@@ -26,4 +26,15 @@ test('chooseFaction works for Daedalus first: its red pill ends the BitNode', ()
   const factions = [faction('near', 9000, [10000]), faction('Daedalus', 0, [2.5e6])];
   assert.equal(chooseFaction(factions).name, 'Daedalus');
   assert.equal(chooseFaction([faction('near', 9000, [10000]), faction('Daedalus', 3e6, [2.5e6])]).name, 'near');
+});
+
+test('nextRep is the distance to the cheapest augmentation that is still out of reach', () => {
+  assert.equal(nextRep(faction('a', 100, [50, 400, 900])), 300);
+  assert.equal(nextRep(faction('a', 1000, [50, 400])), 0);
+});
+
+test('chooseFaction collects the cheapest next augmentation while the number of augmentations counts', () => {
+  const factions = [faction('deep', 0, [5000, 6000]), faction('quick', 9000, [10000, 1e6])];
+  assert.equal(chooseFaction(factions).name, 'deep');
+  assert.equal(chooseFaction(factions, [], true).name, 'quick');
 });

@@ -30,14 +30,17 @@ augmentation install or a destroyed BitNode.
   shows up as `needs SF4` on the dashboard instead of a crash.
 - Picks the next BitNode from a plan (`lib/bitnodes.js`): Singularity first, then what speeds up
   later runs, finally BitNode 12 over and over.
-- Logs the game time of every finished BitNode (`data/runs.txt`), the figure this suite optimises.
+- Logs the game time of every finished BitNode with its milestones (`data/runs.txt`), the figure
+  this suite optimises.
+- Wins the casino's ten billion at roulette after every reset while that money still matters
+  (`act/casino.js`, exploit: the wheel is predictable).
 
 ## Limits
 
 - Without Singularity (Source-File 4 or BitNode 4) only the hacking, stock, hacknet, contract and
   Go parts run; factions, augmentations and the BitNode end then need the player.
 - No RAM dodging yet: the one-shot actions need tens of GB with Source-File 4.3 and far more below.
-- Not built: darknet, infiltration, casino start. The corporation runs but is not tuned.
+- Not built: darknet, infiltration. The corporation runs but is not tuned.
 
 ## Development
 

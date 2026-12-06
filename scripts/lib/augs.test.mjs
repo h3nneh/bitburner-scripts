@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { NFG, RED_PILL, available, gameClock, installState, planPurchases, shouldInstall } from './augs.js';
+import { NFG, RED_PILL, available, gameClock, installState, waitsForGraft, planPurchases, shouldInstall } from './augs.js';
 
 const offer = (name, price, over = {}) => ({ name, faction: 'F', price, repReq: 10, rep: 100, prereqs: [], ...over });
 
@@ -53,7 +53,7 @@ test('shouldInstall installs at once when the batch reaches the number of augmen
 
 test('shouldInstall keeps the Daedalus reputation until an install unlocks donations', () => {
   const names = ['a', 'b', 'c', 'd', 'e', 'f'];
-  const daedalus = { joined: true, favor: 0, favorGain: 10, favorNeeded: 150 };
+  const daedalus = { joined: true, favor: 0, favorGain: 100, favorNeeded: 150 };
   assert.equal(shouldInstall({ names, minutes: 999, daedalus }), false);
   assert.equal(shouldInstall({ names: [], minutes: 0, daedalus: { ...daedalus, favorGain: 150 } }), true);
   assert.equal(shouldInstall({ names, minutes: 999, daedalus: { ...daedalus, favor: 150, favorGain: 30 } }), false);
@@ -61,11 +61,22 @@ test('shouldInstall keeps the Daedalus reputation until an install unlocks donat
   assert.equal(shouldInstall({ names, minutes: 1, daedalus: { ...daedalus, joined: false } }), true);
 });
 
-test('installState tells the other actions why the player must stay free', () => {
+test('installState tells the other actions what the player is needed for', () => {
   assert.equal(installState({ install: true, daedalus: { joined: true } }), 'pending');
   assert.equal(installState({ install: false, daedalus: { joined: true } }), 'hold');
   assert.equal(installState({ install: false, daedalus: { joined: false } }), '');
   assert.equal(installState({ install: false }), '');
+  assert.equal(installState({ install: false, installed: 20, queued: 3, required: 31 }), 'collect');
+  assert.equal(installState({ install: false, installed: 31, queued: 0, required: 31 }), '');
+});
+
+test('shouldInstall gives up young Daedalus reputation for a big batch', () => {
+  const names = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const young = { joined: true, favor: 0, favorGain: 40, favorNeeded: 168 };
+  assert.equal(shouldInstall({ names, minutes: 1, daedalus: young }), true);
+  assert.equal(shouldInstall({ names: names.slice(1), minutes: 1, daedalus: young }), false);
+  assert.equal(shouldInstall({ names, minutes: 1, daedalus: { ...young, favorGain: 100 } }), false);
+  assert.equal(shouldInstall({ names, minutes: 1, daedalus: { ...young, favor: 168, favorGain: 10 } }), false);
 });
 
 test('gameClock adds up compressed game time and ignores the time the game was closed', () => {
@@ -76,4 +87,10 @@ test('gameClock adds up compressed game time and ignores the time the game was c
   const afterNight = gameClock({ state: later, reset: 5, now: later.at + 8 * 3600000, speed: 25, maxGapMs: 120000 });
   assert.equal(afterNight.minutes, 25 + 50);
   assert.deepEqual(gameClock({ state: afterNight, reset: 6, now: 99, speed: 25 }), { reset: 6, at: 99, minutes: 0 });
+});
+
+test('waitsForGraft lets a running graft finish unless the red pill is waiting', () => {
+  assert.equal(waitsForGraft({ names: ['a'], grafting: true }), true);
+  assert.equal(waitsForGraft({ names: ['a', RED_PILL], grafting: true }), false);
+  assert.equal(waitsForGraft({ names: ['a'], grafting: false }), false);
 });

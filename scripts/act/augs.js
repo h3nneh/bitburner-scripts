@@ -1,5 +1,5 @@
 // One-shot: buys augmentations when a worthwhile batch is affordable and then installs them.
-import { NFG, available, gameClock, installState, planPurchases, shouldInstall } from '../lib/augs.js';
+import { NFG, available, gameClock, installState, waitsForGraft, planPurchases, shouldInstall } from '../lib/augs.js';
 import { statusFile, statusText } from '../lib/status.js';
 
 const RESTART = 'main.js';
@@ -52,15 +52,16 @@ export async function main(ns) {
   const minutes = clock.minutes;
   const names = [...queued, ...plan.map((p) => p.name)];
   const daedalus = { joined: factions.includes(DAEDALUS), favor: sing.getFactionFavor(DAEDALUS), favorGain: sing.getFactionFavorGain(DAEDALUS), favorNeeded: ns.getFavorToDonate() };
-  const installed = sing.getOwnedAugmentations(false).filter((name) => name !== NFG).length;
-  const go = shouldInstall({ names: names.filter((name) => name !== NFG), minutes, daedalus, installed, required: JSON.parse(ns.read(CAPS_FILE) || '{}').multipliers ? ns.getBitNodeMultipliers().DaedalusAugsRequirement : AUGS_NEEDED });
-  const state = installState({ install: go, daedalus });
+  const installed = sing.getOwnedAugmentations(false).length; // the NeuroFlux Governor counts once, as in the game's own check
+  const required = JSON.parse(ns.read(CAPS_FILE) || '{}').multipliers ? ns.getBitNodeMultipliers().DaedalusAugsRequirement : AUGS_NEEDED;
+  const counted = names.filter((name) => name !== NFG);
+  const go = shouldInstall({ names: counted, minutes, daedalus, installed, required });
+  const state = installState({ install: go, daedalus, installed, queued: counted.length, required });
   ns.write(INSTALL_FILE, state, 'w');
   const favor = daedalus.joined ? [['Daedalus favor', `${Math.floor(daedalus.favor)} + ${Math.floor(daedalus.favorGain)} of ${Math.ceil(daedalus.favorNeeded)}`]] : [];
-  const rows = [['installed', installed], ['queued', queued.length], ['affordable now', plan.map((p) => p.name).join(', ') || '-'], ['minutes since install', Math.round(minutes)], ...favor, ['installing', go ? 'yes' : state === 'hold' ? 'no: earning Daedalus reputation' : 'no']];
+  const rows = [['installed', installed], ['queued', queued.length], ['affordable now', plan.map((p) => p.name).join(', ') || '-'], ['minutes since install', Math.round(minutes)], ...favor, ['installing', go ? 'yes' : state === 'hold' ? 'no: earning Daedalus reputation' : state === 'collect' ? `no: collecting ${installed + counted.length}/${required}` : 'no']];
   ns.write(statusFile('augs'), statusText(rows, Date.now()), 'w');
-  // An install would throw away a graft in progress (and its price), so it waits for the graft.
-  if (!go || sing.getCurrentWork()?.type === 'GRAFTING' || !stocksSold(ns)) return;
+  if (!go || waitsForGraft({ names, grafting: sing.getCurrentWork()?.type === 'GRAFTING' }) || !stocksSold(ns)) return;
   plan.forEach((p) => sing.purchaseAugmentation(p.faction, p.name));
   spendRest(ns, factions);
   sing.installAugmentations(RESTART);

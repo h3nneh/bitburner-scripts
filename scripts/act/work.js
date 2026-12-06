@@ -2,12 +2,13 @@
 import { NFG } from '../lib/augs.js';
 import { statusFile, statusText } from '../lib/status.js';
 import { idleTask, sameTask } from '../lib/sleeves.js';
-import { chooseFaction, missingRep } from '../lib/work.js';
+import { chooseFaction, missingRep, nextRep } from '../lib/work.js';
 
 const WORK_TYPES = ['hacking', 'field', 'security'];
 const GYM = 'Powerhouse Gym';
 const REP_FILE = 'data/rep.txt'; // factions that still need reputation, for the sleeves
 const MISSING_FILE = 'data/missing.txt'; // missing reputation per faction, for the corporation's bribes
+const INSTALL_FILE = 'data/install.txt'; // 'collect' while the number of augmentations counts, from act/augs.js
 const FOCUS = false;
 
 const gangFaction = (ns) => (ns.gang.inGang() ? [ns.gang.getGangInformation().faction] : []);
@@ -41,7 +42,9 @@ export async function main(ns) {
   const goalsOf = (faction) => sing.getAugmentationsFromFaction(faction).filter((aug) => aug !== NFG && !owned.includes(aug)).map((aug) => sing.getAugmentationRepReq(aug));
   const factions = ns.getPlayer().factions.map((name) => ({ name, rep: sing.getFactionRep(name), goals: goalsOf(name) }));
   const excluded = gangFaction(ns);
-  const choice = chooseFaction(factions, excluded);
+  const collect = ns.read(INSTALL_FILE) === 'collect';
+  const need = collect ? nextRep : missingRep;
+  const choice = chooseFaction(factions, excluded, collect);
   const current = sing.getCurrentWork();
   const blade = ns.bladeburner.inBladeburner();
   const simulacrum = sing.getOwnedAugmentations(false).includes(SIMULACRUM);
@@ -53,7 +56,7 @@ export async function main(ns) {
   const label = working ? `faction work for ${choice.name}` : grafting ? `grafting ${current.augmentation}` : handOver ? 'bladeburner' : idle(ns, current, karmaDone);
   ns.write(PLAYER_FILE, (handOver && !grafting) || (blade && simulacrum) ? 'free' : 'busy', 'w');
   const taken = working ? choice.name : undefined;
-  const others = factions.filter((f) => f.name !== taken && chooseFaction([f], excluded) !== null).toSorted((a, b) => missingRep(a) - missingRep(b));
+  const others = factions.filter((f) => f.name !== taken && chooseFaction([f], excluded) !== null).toSorted((a, b) => need(a) - need(b));
   ns.write(REP_FILE, JSON.stringify(others.map((f) => f.name)), 'w');
   ns.write(MISSING_FILE, JSON.stringify(factions.filter((f) => !excluded.includes(f.name)).map((f) => ({ name: f.name, missing: missingRep(f) }))), 'w');
   const rows = [['player', label], ['karma', Math.round(ns.heart.break())], ...factions.filter((f) => missingRep(f) > 0).toSorted((a, b) => missingRep(a) - missingRep(b)).map((f) => [f.name, `${Math.round(f.rep)} rep, ${Math.round(missingRep(f))} missing`])];

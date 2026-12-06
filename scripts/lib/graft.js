@@ -3,7 +3,7 @@
 export const CONGRUITY = 'nickofolas Congruity Implant'; // removes the entropy that grafting causes
 // Exponents: the hacking level ends the BitNode, money is plentiful by the time grafting starts.
 const WEIGHTS = { hacking: 3, hacking_exp: 1.5, faction_rep: 1, hacking_speed: 1, hacking_money: 0.3, hacking_grow: 0.3, hacking_chance: 0.3 };
-const WORTH = 1.5; // a graft costs up to two game hours of the player and 2 % on everything, so it has to bring a lot
+const WORTH = 3; // a graft costs up to two game hours of the player and 2 % on everything: only the likes of QLink pay
 
 export const graftValue = (stats) => Object.entries(WEIGHTS).reduce((value, [key, weight]) => value * (stats[key] ?? 1) ** weight, 1);
 
