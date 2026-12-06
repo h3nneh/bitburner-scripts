@@ -24,8 +24,12 @@ augmentation install or a destroyed BitNode.
 
 ## What it does on its own
 
-- Chooses work, factions, augmentations and installs; holds an install while Daedalus reputation
-  would be lost and uses favor plus donations to buy The Red Pill.
+- Chooses work, factions, augmentations and installs (`lib/augs.js`). An install waits for a
+  hacking augmentation whose reputation is within reach, takes the prerequisites of an
+  augmentation along, and raises the combat stats once when that lifts the infiltration to a
+  better company. With Daedalus it takes the shorter of two routes to The Red Pill: its
+  reputation directly, or favor plus donations.
+- Shows on the dashboard every multiplier now and after the next install (tile `mults`).
 - Skips every module the current BitNode does not offer (`lib/caps.js`): a missing Source-File
   shows up as `needs SF4` on the dashboard instead of a crash.
 - Picks the next BitNode from a plan (`lib/bitnodes.js`): Singularity first, then what speeds up

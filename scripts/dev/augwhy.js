@@ -1,5 +1,5 @@
 // Dev one-shot: why the augmentations that raise the hacking multiplier are not bought yet.
-// Appends one JSON line to data/augwhy.txt: money, and per missing augmentation its gain, price and
+// Appends one JSON line to data/augwhy.txt: real hours in the BitNode, money, and per missing augmentation its gain, price and
 // the reputation it asks for against the best reputation among the joined factions that offer it.
 import { hackingGain } from '../lib/augs.js';
 import { guarded } from '../lib/guard.js';
@@ -21,6 +21,6 @@ export const main = guarded('dev/augwhy.js', async (ns) => {
     .filter((row) => row.gain > 0)
     .toSorted((a, b) => b.gain - a.gain);
   const reset = ns.getResetInfo();
-  const line = { hours: (Date.now() - reset.lastNodeReset) / 36e3 / 1000, installed: sing.getOwnedAugmentations(false).length, money: ns.getServerMoneyAvailable('home'), factions, rows };
+  const line = { hours: (Date.now() - reset.lastNodeReset) / 3.6e6, installed: sing.getOwnedAugmentations(false).length, money: ns.getServerMoneyAvailable('home'), factions, rows };
   ns.write(OUT, `${JSON.stringify(line)}\n`, 'a');
 });
