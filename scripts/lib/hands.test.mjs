@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ACTIONS, stepsFor } from './hands.js';
+import { ACTIONS, backdoorDone, backdoorLine, stepsFor } from './hands.js';
 import { cityLetter, place, press, rowButton } from './ui.js';
 
 // A small stand-in for the page: nodes with a tag, text, children and handlers.
@@ -59,4 +59,12 @@ test('place and cityLetter find the spots of the two maps', () => {
   assert.equal(place(doc, 'Nowhere'), undefined);
   assert.equal(typeof cityLetter(doc, 'Aevum').__reactProps$a.onClick, 'function'); // the letter that can be clicked, not the current city
   assert.equal(cityLetter(doc, 'Ishima'), undefined);
+});
+
+test('backdoorLine is what a player types to reach a server and open its back door', () => {
+  assert.equal(backdoorLine(['home', 'iron-gym', 'CSEC']), 'home; connect iron-gym; connect CSEC; backdoor');
+  assert.equal(backdoorLine(['home']), 'home; backdoor');
+  assert.equal(backdoorDone(['Connected to CSEC', "Backdoor on 'CSEC' successful!"], 'CSEC'), true);
+  assert.equal(backdoorDone(['Connected to CSEC', '[||||----] '], 'CSEC'), false);
+  assert.equal(backdoorDone(["Backdoor on 'iron-gym' successful!"], 'CSEC'), false);
 });

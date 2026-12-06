@@ -11,9 +11,9 @@ const VENDOR = 'Alpha Enterprises'; // sells the Tor router and the upgrades of 
 const UNFOCUS = 'Do something else simultaneously';
 
 const VENDOR_CITY = 'Sector-12';
-const travel = (city) => [['menu', 'Travel'], ['city', city], ['maybe', 'Travel']];
+const trip = (city) => [['menu', 'Travel'], ['city', city], ['maybe', 'Travel']];
 // The way to the vendor: a trip first unless the player is there (`from`: the player's city).
-const vendor = (from, button) => [...(from === VENDOR_CITY ? [] : travel(VENDOR_CITY)), ['menu', 'City'], ['place', VENDOR], ['button', button]];
+const vendor = (from, button) => [...(from === VENDOR_CITY ? [] : trip(VENDOR_CITY)), ['menu', 'City'], ['place', VENDOR], ['button', button]];
 
 // Each action: (from, ...args) -> steps; from is the city the player is in.
 export const ACTIONS = {
@@ -21,7 +21,7 @@ export const ACTIONS = {
   work: (from, faction, kind = 'Hacking Contracts') => [['menu', 'Factions'], ['row', faction, 'Details'], ['button', kind], ['maybe', UNFOCUS]],
   buy: (from, faction, augmentation) => [['menu', 'Factions'], ['row', faction, 'Augments'], ['row', augmentation, 'Buy'], ['maybe', 'Purchase']],
   install: () => [['menu', 'Augmentations'], ['button', 'Install Augmentations'], ['button', 'Confirm']],
-  travel: (from, city) => (from === city ? [] : travel(city)),
+  travel: (from, city) => (from === city ? [] : trip(city)),
   ram: (from) => vendor(from, "Upgrade 'home' RAM"),
   cores: (from) => vendor(from, "Upgrade 'home' cores"),
   tor: (from) => vendor(from, 'Purchase TOR router'),
@@ -29,3 +29,10 @@ export const ACTIONS = {
 
 // The steps of an action for a player in the city `from`, or null when there is no such action.
 export const stepsFor = (action, args, from = '') => ACTIONS[action]?.(from, ...args) ?? null;
+
+// route: the servers from home to the target (lib/net.js). One terminal line: the terminal takes
+// several commands at once, separated by semicolons.
+export const backdoorLine = (route) => [route[0], ...route.slice(1).map((host) => `connect ${host}`), 'backdoor'].join('; ');
+// lines: what the terminal printed since. True once the back door of `host` is open.
+export const backdoorDone = (lines, host) => lines.some((line) => line.includes(`Backdoor on '${host}' successful`));
+
