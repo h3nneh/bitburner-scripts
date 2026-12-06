@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { NFG, RED_PILL, available, gameClock, installState, waitsForGraft, planPurchases, shouldInstall } from './augs.js';
+import { HARMONIZER, NFG, RED_PILL, available, gameClock, installState, waitsForGraft, planPurchases, shouldInstall } from './augs.js';
 
 const offer = (name, price, over = {}) => ({ name, faction: 'F', price, repReq: 10, rep: 100, prereqs: [], ...over });
 
@@ -93,4 +93,14 @@ test('waitsForGraft lets a running graft finish unless the red pill is waiting',
   assert.equal(waitsForGraft({ names: ['a'], grafting: true }), true);
   assert.equal(waitsForGraft({ names: ['a', RED_PILL], grafting: true }), false);
   assert.equal(waitsForGraft({ names: ['a'], grafting: false }), false);
+});
+
+test('available holds back the other Shadows of Anarchy augmentations until the harmonizer is bought', () => {
+  const offer = (name, rep = 100) => ({ name, faction: 'Shadows of Anarchy', price: 1, repReq: 50, rep, prereqs: [] });
+  const offers = [offer('SoA - Might of Ares'), offer(HARMONIZER), { ...offer('Other'), faction: 'CyberSec' }];
+  // Each one multiplies the price of the rest; the harmonizer is the one that raises the reputation per infiltration.
+  assert.deepEqual(available(offers, []).map((o) => o.name), [HARMONIZER, 'Other']);
+  assert.deepEqual(available(offers, [HARMONIZER]).map((o) => o.name), ['SoA - Might of Ares', 'Other']);
+  // Still held back while the reputation for the harmonizer is missing: it comes with the next runs.
+  assert.deepEqual(available([offer('SoA - Might of Ares'), offer(HARMONIZER, 10)], []).map((o) => o.name), []);
 });

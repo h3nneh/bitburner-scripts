@@ -2,6 +2,10 @@
 
 export const NFG = 'NeuroFlux Governor';
 export const RED_PILL = 'The Red Pill';
+// Shadows of Anarchy: every augmentation bought multiplies the price of the others by seven. This
+// one raises the reputation per infiltration by a fifth, the others only ease minigames the bot solves anyway.
+export const HARMONIZER = 'SoA - phyzical WKS harmonizer';
+const SOA_PREFIX = 'SoA - ';
 const PRICE_STEP = 1.9; // each purchase multiplies all later prices
 const YOUNG = 0.5; // share of the favor Daedalus needs below which its reputation is given up for a batch
 const BATCH = 6; // install as soon as this many are queued
@@ -11,6 +15,7 @@ const SLOW = [{ count: 3, minutes: 600 }, { count: 1, minutes: 3000 }];
 // offers: [{ name, faction, price, repReq, rep, prereqs }], several factions may offer the same one.
 export const available = (offers, owned) =>
   offers
+    .filter((o) => owned.includes(HARMONIZER) || o.name === HARMONIZER || !o.name.startsWith(SOA_PREFIX))
     .filter((o) => o.name !== NFG && !owned.includes(o.name) && o.rep >= o.repReq)
     .filter((o, index, list) => list.findIndex((other) => other.name === o.name) === index);
 
