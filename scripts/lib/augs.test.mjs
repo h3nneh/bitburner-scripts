@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GOVERNOR_GAIN, HARMONIZER, NFG, RED_PILL, available, gameClock, governorLevels, hackingGain, installState, waitsForGraft, planPurchases, priceStep, shouldInstall, stocksClear, worth, statGain } from './augs.js';
+import { GOVERNOR_GAIN, HARMONIZER, NFG, RED_PILL, available, gameClock, governorLevels, hackingGain, installState, waitsForGraft, planPurchases, priceStep, shouldInstall, stocksClear, worth, statGain, STAT_WEIGHTS } from './augs.js';
 
 const offer = (name, price, over = {}) => ({ name, faction: 'F', price, repReq: 10, rep: 100, prereqs: [], ...over });
 
@@ -187,4 +187,22 @@ test('shouldInstall: while Daedalus reputation is earned, one install pays when 
   assert.equal(shouldInstall({ ...base, daedalus: { ...daedalus, favorGain: 150 }, lift: { now: 140, then: 290 } }), false);
   // Nothing to buy, nothing to install.
   assert.equal(shouldInstall({ ...base, names: [], lift: { now: 140, then: 290 } }), false);
+});
+
+test('shouldInstall skips the install for donations when the red pill is almost earned directly', () => {
+  // The favor Daedalus asks for grows by a tenth of reputation per BitNode level, the red pill by 2 %.
+  const daedalus = { joined: true, favor: 213, favorGain: 60, favorNeeded: 271, rep: 4.2e6, pillRep: 4.5e6 };
+  const base = { names: ['a'], minutes: 30, daedalus, installed: 80, required: 30, gain: 0.1 };
+  assert.equal(shouldInstall(base), false);
+  assert.equal(shouldInstall({ ...base, daedalus: { ...daedalus, rep: 3e6 } }), true);
+  // Without the figures the favor decides as before.
+  assert.equal(shouldInstall({ ...base, daedalus: { joined: true, favor: 213, favorGain: 60, favorNeeded: 271 } }), true);
+});
+
+test('worth with the stat weights ranks what lifts the infiltration target', () => {
+  const combat = { strength: 1.3, defense: 1.3 };
+  const hacker = { hacking: 1.3 };
+  assert.ok(worth(combat, 'x') < worth(hacker, 'x'));
+  assert.ok(worth(combat, 'x', STAT_WEIGHTS) > worth(hacker, 'x', STAT_WEIGHTS));
+  assert.equal(worth({}, RED_PILL, STAT_WEIGHTS), 100);
 });

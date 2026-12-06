@@ -28,8 +28,12 @@ export const available = (offers, owned) =>
 const WEIGHTS = { hacking: 1, hacking_speed: 0.2, hacking_exp: 0.1, hacking_money: 0.1, hacking_grow: 0.05, faction_rep: 0.05, strength: 0.1, defense: 0.1, dexterity: 0.1, agility: 0.1, charisma: 0.1 };
 const NAMED = { [RED_PILL]: 100, [HARMONIZER]: 0.2 };
 
+// While Daedalus reputation is earned, three quarters of it come from infiltration, whose target
+// depends on the sum of these five stats; faction work adds the rest.
+export const STAT_WEIGHTS = { strength: 1, defense: 1, dexterity: 1, agility: 1, charisma: 1, faction_rep: 0.5, hacking: 0.2 };
+
 // stats: the multipliers of ns.singularity.getAugmentationStats.
-export const worth = (stats, name) => NAMED[name] ?? Object.entries(WEIGHTS).reduce((sum, [key, weight]) => sum + weight * Math.log(stats[key] ?? 1), 0);
+export const worth = (stats, name, weights = WEIGHTS) => NAMED[name] ?? Object.entries(weights).reduce((sum, [key, weight]) => sum + weight * Math.log(stats[key] ?? 1), 0);
 
 // Source-File 11 lowers the factor by which every purchase raises the later prices.
 const STEP_CUT = [1, 0.96, 0.94, 0.93];
@@ -68,6 +72,10 @@ export const planPurchases = (offers, owned, money, step = PRICE_STEP) => {
 // An install wipes the Daedalus reputation, so with Daedalus joined it only pays once the favor it
 // leaves behind allows donations (they buy the red pill at once after the next invitation).
 const unlocksDonations = (d) => d.favor < d.favorNeeded && d.favor + d.favorGain >= d.favorNeeded;
+// The install for donations costs about half an hour (reset, joining again, donating): not worth it
+// when the red pill's own reputation is that close. rep / pillRep: Daedalus reputation now and asked for.
+const DETOUR = 600e3; // reputation earned in the time the detour takes
+const pillInReach = (d) => d.rep !== undefined && d.pillRep !== undefined && d.pillRep - d.rep <= DETOUR;
 
 const STAT_KEYS = ['strength', 'defense', 'dexterity', 'agility', 'charisma'];
 // What an augmentation adds to the five stats whose sum decides the infiltration target: the mean
@@ -101,7 +109,7 @@ export const governorLevels = ({ price, repReq, rep, money, step = PRICE_STEP, l
 // and a batch is a gain in its multiplier (less of it after a long window).
 export const shouldInstall = ({ names, minutes, daedalus, installed = 0, required = 0, gain, lift }) => {
   if (names.includes(RED_PILL)) return true;
-  if (daedalus?.joined) return unlocksDonations(daedalus) || liftsInfiltration({ names, daedalus, lift });
+  if (daedalus?.joined) return (unlocksDonations(daedalus) && !pillInReach(daedalus)) || liftsInfiltration({ names, daedalus, lift });
   if (installed < required && installed + names.length >= required) return true;
   const enough = minutes > PATIENCE ? MIN_GAIN / 2 : MIN_GAIN;
   const batch = installed < required || gain === undefined ? names.length >= BATCH : names.length > 0 && gain >= enough;

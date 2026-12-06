@@ -1,5 +1,5 @@
 // One-shot: buys augmentations when a worthwhile batch is affordable and then installs them.
-import { GOVERNOR_GAIN, NFG, available, gameClock, governorLevels, hackingGain, installState, MIN_GAIN, waitsForGraft, planPurchases, priceStep, shouldInstall, statGain, stocksClear, worth } from '../lib/augs.js';
+import { GOVERNOR_GAIN, NFG, RED_PILL, STAT_WEIGHTS, available, gameClock, governorLevels, hackingGain, installState, MIN_GAIN, waitsForGraft, planPurchases, priceStep, shouldInstall, statGain, stocksClear, worth } from '../lib/augs.js';
 import { chooseTarget } from '../lib/infil.js';
 import { statusFile, statusText } from '../lib/status.js';
 import { guarded } from '../lib/guard.js';
@@ -23,7 +23,7 @@ const stocksSold = (ns) => {
   return false;
 };
 
-const offersOf = (ns, faction) => {
+const offersOf = (ns, faction, weights) => {
   const sing = ns.singularity;
   const rep = sing.getFactionRep(faction);
   return sing.getAugmentationsFromFaction(faction).map((name) => ({
@@ -33,7 +33,7 @@ const offersOf = (ns, faction) => {
     price: sing.getAugmentationPrice(name),
     repReq: sing.getAugmentationRepReq(name),
     prereqs: sing.getAugmentationPrereq(name),
-    value: worth(sing.getAugmentationStats(name), name),
+    value: worth(sing.getAugmentationStats(name), name, weights),
     hacking: hackingGain(sing.getAugmentationStats(name)),
     stats: statGain(sing.getAugmentationStats(name)),
   }));
@@ -74,14 +74,14 @@ export const main = guarded('act/augs.js', async (ns) => {
   const factions = ns.getPlayer().factions;
   const owned = sing.getOwnedAugmentations(true);
   const queued = owned.filter((name) => !sing.getOwnedAugmentations(false).includes(name));
-  const offers = factions.flatMap((f) => offersOf(ns, f));
+  const offers = factions.flatMap((f) => offersOf(ns, f, factions.includes(DAEDALUS) ? STAT_WEIGHTS : undefined)); // with Daedalus the run earns its reputation
   ns.write(WORTH_FILE, JSON.stringify(Object.fromEntries(offers.map((o) => [o.name, o.value]))), 'w');
   const plan = planPurchases(available(offers, owned), owned, ns.getServerMoneyAvailable('home'), priceStep(ns.getResetInfo().ownedSF.get(11)));
   const clock = gameClock({ state: JSON.parse(ns.read(CLOCK_FILE) || 'null'), reset: ns.getResetInfo().lastAugReset, now: Date.now(), speed: Number(ns.read(SPEED_FILE) || 1) });
   ns.write(CLOCK_FILE, JSON.stringify(clock), 'w');
   const minutes = clock.minutes;
   const names = [...queued, ...plan.map((p) => p.name)];
-  const daedalus = { joined: factions.includes(DAEDALUS), favor: sing.getFactionFavor(DAEDALUS), favorGain: sing.getFactionFavorGain(DAEDALUS), favorNeeded: ns.getFavorToDonate() };
+  const daedalus = { joined: factions.includes(DAEDALUS), favor: sing.getFactionFavor(DAEDALUS), favorGain: sing.getFactionFavorGain(DAEDALUS), favorNeeded: ns.getFavorToDonate(), rep: sing.getFactionRep(DAEDALUS), pillRep: sing.getAugmentationRepReq(RED_PILL) };
   const installed = sing.getOwnedAugmentations(false).length; // the NeuroFlux Governor counts once, as in the game's own check
   const required = JSON.parse(ns.read(CAPS_FILE) || '{}').multipliers ? ns.getBitNodeMultipliers().DaedalusAugsRequirement : AUGS_NEEDED;
   const counted = names.filter((name) => name !== NFG);
