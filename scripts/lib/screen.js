@@ -93,21 +93,26 @@ export const typed = async (ns, line, finished = (lines) => lines.length > 0, lo
 
 const LATER_MS = 100; // real time
 const LATER_TRIES = 600; // one real minute
-const LATER_KEY = '__claudeLater'; // the one command that waits on the page
-// Enters `command` on the terminal once the calling script has ended, e.g. `run main.js` after an
-// install: that stops every script and leaves the augmentation page showing, but what waits on the
-// page lives on. One command waits at a time; it stops as soon as it is sent.
-export const typeLater = (ns, command) => {
-  const later = globalThis[BOOST_KEY]?.timeout ?? globalThis.setTimeout;
+const LATER_KEY = '__claudeLater'; // the one thing that waits on the page
+// Calls `move` on the page again and again once the calling script has ended, until it returns true:
+// an install or a new BitNode stops every script, but what waits on the page lives on. One such
+// thing waits at a time. Returns a function that calls it off.
+export const later = (ns, move, tries = LATER_TRIES) => {
+  const again = globalThis[BOOST_KEY]?.timeout ?? globalThis.setTimeout;
   const state = { ended: false };
   globalThis[LATER_KEY] = state;
   ns.atExit(() => {
     state.ended = true;
-  }, 'typeLater');
+  }, 'later');
   const look = (left) => {
     if (left <= 0 || globalThis[LATER_KEY] !== state) return;
-    if (state.ended && enter(page(), command)) return;
-    later.call(globalThis, () => look(left - 1), LATER_MS);
+    if (state.ended && move()) return;
+    again.call(globalThis, () => look(left - 1), LATER_MS);
   };
-  later.call(globalThis, () => look(LATER_TRIES), LATER_MS);
+  again.call(globalThis, () => look(tries), LATER_MS);
+  return () => {
+    globalThis[LATER_KEY] = null;
+  };
 };
+// Enters `command` on the terminal once the calling script has ended, e.g. `run boot.js` after an install.
+export const typeLater = (ns, command) => later(ns, () => enter(page(), command));

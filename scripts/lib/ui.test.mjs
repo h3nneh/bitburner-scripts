@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buttonWith, enter, fill, lastLines, portal, wayOut, linesAfter, menuItem, propsOf, shown, submit } from './ui.js';
+import { bitverseMove, buttonWith, enter, fill, lastLines, portal, wayOut, linesAfter, menuItem, propsOf, shown, submit } from './ui.js';
 
 const element = (text, more = {}) => ({ textContent: text, ...more });
 const fakePage = (found) => ({ querySelectorAll: (query) => found[query] ?? [], getElementById: (id) => found[`#${id}`] ?? null });
@@ -85,4 +85,21 @@ test('portal finds a BitNode on the BitVerse page, drawn as art or as a plain bu
   assert.equal(portal(doc, 1).getAttribute('aria-label'), 'BitNode-1: Source Genesis'); // not BitNode-12
   assert.equal(portal(doc, 4).textContent, 'BitNode-4: The Singularity');
   assert.equal(portal(doc, 9), undefined);
+});
+
+test('bitverseMove does what remains once every script is stopped: BitNode, enter, start command', () => {
+  const pressed = [];
+  const button = (text, label = null) => ({ textContent: text, disabled: false, getAttribute: () => label, __reactProps$x: { onClick: () => pressed.push(label ?? text) } });
+  const intro = fakePage({ button: [] });
+  assert.equal(bitverseMove(intro, 12, 'run boot.js'), false); // the intro still runs: nothing to do yet
+  const verse = fakePage({ button: [button('O', 'BitNode-1: Source Genesis'), button('O', 'BitNode-12: The Recursion')] });
+  assert.equal(bitverseMove(verse, 12, 'run boot.js'), false);
+  assert.deepEqual(pressed, ['BitNode-12: The Recursion']);
+  const asked = fakePage({ button: [button('O', 'BitNode-12: The Recursion'), button('Add'), button('Enter BN12.45')] });
+  assert.equal(bitverseMove(asked, 12, 'run boot.js'), false);
+  assert.deepEqual(pressed.at(-1), 'Enter BN12.45');
+  const sent = [];
+  const input = { __reactProps$x: { value: 'run boot.js', onChange: () => {}, onKeyDown: () => sent.push('enter') } };
+  assert.equal(bitverseMove(fakePage({ button: [], '#terminal-input': input }), 12, 'run boot.js'), true); // the new BitNode: start the suite
+  assert.deepEqual(sent, ['enter']);
 });

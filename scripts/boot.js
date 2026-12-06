@@ -33,6 +33,7 @@ const casinoDone = (ns) => ns.read(statusFile('casino')).includes('limit reached
 export async function main(ns) {
   ns.disableLog('ALL');
   ns.run(...SPEED);
+  ns.write(statusFile('casino'), '', 'w'); // a card left from before the reset would say the limit is reached
   const state = { tries: 0, upgrade: 'open', bought: 0 };
   for (let step = 0; step < STEPS; step += 1) {
     const ram = ns.args[0] === undefined ? ns.getServerMaxRam('home') : Number(ns.args[0]) * 2 ** state.bought;

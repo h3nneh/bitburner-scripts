@@ -78,6 +78,16 @@ export const enter = (doc, command) => {
 // A BitNode on the BitVerse page: its spot in the picture (labelled) or, with the picture switched off, its button.
 export const portal = (doc, n) => [...doc.querySelectorAll('button')].find((button) => (button.getAttribute?.('aria-label') ?? clean(button)).startsWith(`BitNode-${n}:`));
 
+// One look of what remains after the world daemon's back door, where the game has stopped every
+// script: picks BitNode `node` on the BitVerse page, confirms, and enters `command` on the terminal
+// of the new BitNode. True once the command is sent.
+export const bitverseMove = (doc, node, command) => {
+  const target = buttonWith(doc, `Enter BN${node}.`) ?? portal(doc, node);
+  if (target === undefined) return enter(doc, command);
+  press(target);
+  return false;
+};
+
 const WAYS_OUT = ['Sell for', 'Cancel Infiltration', 'Do something else simultaneously', 'Cancel'];
 // The button that leaves a page without a side bar (a won or stuck infiltration, focused work), or
 // undefined when the side bar is there or nothing leads out.
