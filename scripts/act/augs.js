@@ -1,6 +1,7 @@
 // One-shot: buys augmentations when a worthwhile batch is affordable and then installs them.
 import { GOVERNOR_GAIN, NFG, RED_PILL, STAT_WEIGHTS, available, gameClock, governorLevels, hackingGain, installState, MIN_GAIN, PENDING_GAIN, pendingAugs, savesFor, waitsForGraft, planPurchases, priceStep, shouldInstall, statGain, stocksClear, worth } from '../lib/augs.js';
 import { chooseTarget } from '../lib/infil.js';
+import { multRows, planRows } from '../lib/planrows.js';
 import { statusFile, statusText } from '../lib/status.js';
 import { guarded } from '../lib/guard.js';
 
@@ -94,9 +95,9 @@ export const main = guarded('act/augs.js', async (ns) => {
   const money = ns.getServerMoneyAvailable('home');
   const cost = planPurchases(available(offers, owned).filter((o) => o.hacking >= PENDING_GAIN), owned, Infinity, priceStep(ns.getResetInfo().ownedSF.get(11))).reduce((sum, p) => sum + p.cost, 0);
   // Once the reputation is earned the money decides: fleet.js keeps it back from the servers meanwhile.
-  const saving = installed >= required && !daedalus.joined && near.length === 0 && savesFor({ cost, money });
-  ns.write(SAVE_FILE, saving ? String(cost) : '', 'w');
-  const pending = saving ? [`money (${ns.format.number(cost)})`] : near;
+  const saving = installed >= required && !daedalus.joined && savesFor({ cost, money });
+  ns.write(SAVE_FILE, saving && near.length === 0 ? String(cost) : '', 'w'); // servers still pay while reputation is earned
+  const pending = [...near, ...(saving ? [`money (${ns.format.number(cost)})`] : [])];
   const go = shouldInstall({ names: counted, minutes, daedalus, installed, required, gain, lift, pending });
   const state = installState({ install: go, daedalus, installed, queued: counted.length, required });
   ns.write(INSTALL_FILE, state, 'w');
@@ -104,6 +105,8 @@ export const main = guarded('act/augs.js', async (ns) => {
   const lifted = daedalus.joined ? [['infiltration with this batch', `${Math.round(lift.now)} -> ${Math.round(lift.then)} reputation per second`]] : [];
   const rows = [['installed', installed], ['queued', queued.length], ['affordable now', plan.map((p) => p.name).join(', ') || '-'], ['minutes since install', Math.round(minutes)], ...favor, ...lifted, ...(pending.length > 0 ? [['waiting for', pending.join(', ')]] : []), ['batch', `hacking +${Math.round((Math.exp(gain) - 1) * 100)} %, wants +${Math.round((Math.exp(MIN_GAIN) - 1) * 100)} %`], ['installing', go ? 'yes' : state === 'hold' ? 'no: earning Daedalus reputation' : state === 'collect' ? `no: collecting ${installed + counted.length}/${required}` : 'no']];
   ns.write(statusFile('augs'), statusText(rows, Date.now()), 'w');
+  ns.write(statusFile('plan'), statusText(planRows({ plan, queued, offers, owned, gain: batch, money }), Date.now()), 'w');
+  ns.write(statusFile('mults'), statusText(multRows(ns.getPlayer().mults), Date.now()), 'w');
   if (!go || waitsForGraft({ names, grafting: sing.getCurrentWork()?.type === 'GRAFTING' }) || !stocksSold(ns)) return;
   plan.forEach((p) => sing.purchaseAugmentation(p.faction, p.name));
   spendRest(ns, factions);

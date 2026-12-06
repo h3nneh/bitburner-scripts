@@ -145,3 +145,31 @@ test('bladeburner shows the way to the next black op and go the win rates', () =
   assert.deepEqual([go[1].part, go[1].text], [0.75, '+52.8%']);
   assert.equal(go[2].part, 0);
 });
+
+test('plan shows purchases as good notes, missing money as warnings and missing reputation as bars', () => {
+  const blocks = blocksOf('plan', [
+    ['next install', 'hacking +30 %, stats +20 %'],
+    ['costs', '5.97b of 6b'],
+    ['Queued', 'bought'],
+    ['Cranial Signal Processors - Gen V', 'buy 4.2b · hacking +30 %'],
+    ['Costly', 'needs 5.7b · hacking +12 %'],
+    ['Rep', 'rep 47k of 188k · hacking +10 %'],
+  ]);
+  const flat = blocks.flatMap((block) => block.items ?? [block]);
+  const of = (label) => flat.find((item) => item.label === label);
+  assert.equal(of('next install').text, 'hacking +30 %, stats +20 %');
+  assert.ok(Math.abs(of('money').part - 5.97 / 6) < 1e-9);
+  assert.deepEqual([of('Queued').text, of('Queued').tone], ['bought', 'good']);
+  const buy = flat.find((item) => item.text === '+30% hack · 4.2b');
+  assert.equal(buy.label, 'CSP Gen V');
+  assert.equal(buy.tone, 'good');
+  assert.deepEqual([of('Costly').text, of('Costly').tone], ['+12% hack · needs 5.7b', 'warn']);
+  assert.equal(of('Rep').kind, 'meter');
+  assert.equal(of('Rep').part, 0.25);
+  assert.equal(of('Rep').text, '+10% hack');
+});
+
+test('mults shows every multiplier as a figure', () => {
+  const blocks = blocksOf('mults', [['hacking', 'x10.7'], ['hack exp', 'x4.5']]);
+  assert.equal(statOf(blocks, 'hacking').value, 'x10.7');
+});

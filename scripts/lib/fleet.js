@@ -17,6 +17,8 @@ const upgrade = (view) => {
 // Fills the free slots with the largest affordable servers, then grows the smallest one.
 export const nextMove = (view) => (view.owned.length < view.limit ? buy(view) : upgrade(view));
 
+const LAST_STEP = 'last step'; // the red pill is installed: only the hacking level is waited for
+const EXPERIENCE = ['training', LAST_STEP];
 const BUSY_ENOUGH = 0.8; // share of the threads in use below which more servers would only stand idle
 
 // rows: the status rows of the hack manager (or null while it has not reported). Servers are wanted
@@ -24,13 +26,13 @@ const BUSY_ENOUGH = 0.8; // share of the threads in use below which more servers
 // threads the trainers leave them (the trainers always fill their share).
 export const wantsMore = (rows) => {
   const row = (name) => rows?.find(([label]) => label === name)?.[1];
-  if (row('experience') === 'training') return true;
+  if (EXPERIENCE.includes(row('experience'))) return true;
   const use = parseFloat(row('waves use'));
   if (!Number.isNaN(use)) return use >= BUSY_ENOUGH * 100;
   const [busy, total] = (row('threads') ?? '').split(/[/ ]/).map(Number);
   return !(total > 0) || busy / total >= BUSY_ENOUGH;
 };
 
-// Share of the money one purchase may take: all of it while the experience the servers train is what
-// the run waits for (nothing else is bought then), else `part` (the rest stays for augmentations).
-export const budgetPart = (rows, part) => (rows?.some(([label, value]) => label === 'experience' && value === 'training') ? 1 : part);
+// Share of the money one purchase may take: all of it in the last step (nothing else is bought then),
+// else `part` (the rest stays for augmentations).
+export const budgetPart = (rows, part) => (rows?.some(([label, value]) => label === 'experience' && value === LAST_STEP) ? 1 : part);

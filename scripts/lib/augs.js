@@ -51,11 +51,24 @@ const priced = (order, step) => order.map((o, index) => ({ name: o.name, faction
 const total = (order, step) => priced(order, step).reduce((sum, p) => sum + p.cost, 0);
 
 // One pass over the offers by value per price: each joins the set if all of it can still be paid.
-const grown = ({ set, offers, owned, money, step }) =>
+// The offer with the prerequisites it still needs (from `all`), or null when one of them is not on offer.
+const chain = (o, all, have) => {
+  const missing = o.prereqs.filter((name) => !have.includes(name));
+  const needed = missing.map((name) => all.find((other) => other.name === name));
+  if (needed.includes(undefined)) return null;
+  const below = needed.map((other) => chain(other, all, have));
+  return below.includes(null) ? null : [...new Set([...below.flat(), o])];
+};
+
+// One pass over the offers by value per price: each joins the set, together with the prerequisites it
+// still needs, if all of it can still be paid. all: every offer a prerequisite may come from.
+const grown = ({ set, offers, all, owned, money, step }) =>
   offers.reduce((chosen, o) => {
     if (chosen.includes(o)) return chosen;
-    const order = sequence([...chosen, o], owned);
-    return order.length === chosen.length + 1 && total(order, step) <= money ? [...chosen, o] : chosen;
+    const group = chain(o, all, [...owned, ...chosen.map((c) => c.name)]);
+    if (group === null) return chosen;
+    const order = sequence([...chosen, ...group], owned);
+    return order.length === chosen.length + group.length && total(order, step) <= money ? [...chosen, ...group] : chosen;
   }, set);
 
 // What to buy with the money: the set with the most value per price (offers without `value` count
@@ -64,7 +77,7 @@ export const planPurchases = (offers, owned, money, step = PRICE_STEP) => {
   const density = (o) => Math.max(o.value ?? 1, MIN_VALUE) / o.price;
   const ranked = offers.toSorted((a, b) => density(b) - density(a));
   const settle = (set, list) => {
-    const more = grown({ set, offers: list, owned, money, step });
+    const more = grown({ set, offers: list, all: ranked, owned, money, step });
     return more.length === set.length ? set : settle(more, list); // again: a prerequisite may have joined
   };
   // Every purchase raises the later prices: those that matter are fitted first, the rest into what is left.
@@ -105,7 +118,7 @@ export const governorLevels = ({ price, repReq, rep, money, step = PRICE_STEP, l
 
 // names: augmentations queued or about to be bought; minutes since the last install;
 export const PENDING_GAIN = Math.log(1.05); // hacking multiplier an augmentation has to add to be waited for
-const MONEY_REACH = 4; // times the money the augmentations that have their reputation may cost to be waited for
+const MONEY_REACH = 6; // times the money the augmentations that have their reputation may cost to be waited for
 const REP_REACH = 250e3; // reputation still missing that is worth the wait (under an hour of infiltration)
 const HOLD_LIMIT = 240; // game minutes since the last install after which nothing is waited for
 

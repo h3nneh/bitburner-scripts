@@ -50,13 +50,14 @@ test('wantsMore always asks for servers while threads train hacking experience',
 
 test('wantsMore counts the threads the waves use among those the trainers leave them', () => {
   // Trainers always fill their share: 8300 of 10000 threads are busy, but the waves use only 4300 of their 6000.
-  assert.equal(wantsMore([['threads', '8300/10000 busy'], ['waves use', '72 % of their threads'], ['experience', 'building']]), false);
-  assert.equal(wantsMore([['threads', '9000/10000 busy'], ['waves use', '83 % of their threads'], ['experience', 'building']]), true);
+  assert.equal(wantsMore([['threads', '8300/10000 busy'], ['waves use', '72 % of their threads'], ['experience', 'enough']]), false);
+  assert.equal(wantsMore([['threads', '9000/10000 busy'], ['waves use', '83 % of their threads'], ['experience', 'enough']]), true);
+  assert.equal(wantsMore([['threads', '5000/10000 busy'], ['waves use', '17 % of their threads'], ['experience', 'last step']]), true);
   assert.equal(wantsMore([['threads', '5000/10000 busy'], ['waves use', '17 % of their threads'], ['experience', 'training']]), true);
 });
 
 test('budgetPart spends all the money on servers while the run waits for hacking experience alone', () => {
-  assert.equal(budgetPart([['experience', 'training']], 0.25), 1);
-  assert.equal(budgetPart([['experience', 'building']], 0.25), 0.25);
+  assert.equal(budgetPart([['experience', 'last step']], 0.25), 1);
+  assert.equal(budgetPart([['experience', 'training']], 0.25), 0.25);
   assert.equal(budgetPart(null, 0.25), 0.25);
 });

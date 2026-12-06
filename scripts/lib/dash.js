@@ -2,7 +2,7 @@
 import { parseStatus } from './status.js';
 
 // The suite itself first, then what earns money, what earns progress, and the side activities.
-const ORDER = ['main', 'runs', 'boost', 'errors', 'specs', 'hack', 'fleet', 'stocks', 'corp', 'hacknet', 'gang', 'work', 'company', 'infil', 'augs', 'graft', 'sleeves', 'bladeburner', 'go', 'stanek', 'contracts', 'casino'];
+const ORDER = ['main', 'runs', 'boost', 'errors', 'specs', 'hack', 'fleet', 'stocks', 'corp', 'hacknet', 'gang', 'work', 'company', 'infil', 'augs', 'plan', 'mults', 'graft', 'sleeves', 'bladeburner', 'go', 'stanek', 'contracts', 'casino'];
 const UNITS = [[1e15, 'q'], [1e12, 't'], [1e9, 'b'], [1e6, 'm'], [1e3, 'k']];
 
 const rank = (name) => (ORDER.includes(name) ? ORDER.indexOf(name) : ORDER.length);
@@ -116,6 +116,21 @@ const BRIEF = [
 
 // A faction or company name short enough for a label: 'KuaiGong International' -> 'KuaiGong Intl'.
 export const brief = (name) => BRIEF.reduce((text, [pattern, short]) => text.replace(pattern, short), String(name ?? ''));
+
+const BRIEF_AUG = [
+  [/^SoA - /, ''],
+  [/^Stanek's Gift - /, 'Gift: '],
+  [/Cranial Signal Processors -/, 'CSP'],
+  [/Embedded Netburner Module/, 'ENM'],
+  [/Direct-Neural Interface/, 'DNI'],
+  [/Artificial Bio-neural Network/, 'Bio-neural Net'],
+  [/Augmented Targeting/, 'Aug. Targeting'],
+  [/ Gene[ -]Modification( Injection)?$/, ' Gene'],
+  [/ (Implant|Enhancement|Upgrade|Submodule)$/, ''],
+];
+
+// An augmentation's name short enough for a label: 'Cranial Signal Processors - Gen V' -> 'CSP Gen V'.
+export const briefAug = (name) => BRIEF_AUG.reduce((text, [pattern, short]) => text.replace(pattern, short), String(name ?? ''));
 
 // Style of the game's overview panel: while the dashboard covers the page the panel is as tall as the
 // window with its content on top (the game puts it at the bottom) and keeps one width, so that the

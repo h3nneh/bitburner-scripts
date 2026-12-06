@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { amount, brief, cards, coverBox, covers, fraction, overviewStyle, rate, record, sample, short, sinceInstall, span, tailBox, tidy, tone, trend } from './dash.js';
+import { amount, brief, cards, coverBox, covers, fraction, overviewStyle, rate, record, sample, short, sinceInstall, span, tailBox, tidy, tone, trend, briefAug } from './dash.js';
 
 test('cards orders known modules first, marks stale ones and skips broken files', () => {
   const files = {
@@ -147,4 +147,13 @@ test('rate is the growth per sample since the last drop of a series, once enough
   assert.equal(rate([9, 3]), null);
   assert.equal(rate([50, 60, 2, 4, 8], 4), null); // right after an install the pace is not known yet
   assert.equal(rate([2, 4, 8, 10], 4), 8 / 3);
+});
+
+test('briefAug shortens augmentation names to what tells them apart', () => {
+  assert.equal(briefAug('Cranial Signal Processors - Gen V'), 'CSP Gen V');
+  assert.equal(briefAug('Embedded Netburner Module Core V2 Upgrade'), 'ENM Core V2');
+  assert.equal(briefAug("Stanek's Gift - Awakening"), 'Gift: Awakening');
+  assert.equal(briefAug('Artificial Bio-neural Network Implant'), 'Bio-neural Net');
+  assert.equal(briefAug('CRTX42-AA Gene Modification'), 'CRTX42-AA Gene');
+  assert.equal(briefAug('The Black Hand'), 'The Black Hand');
 });

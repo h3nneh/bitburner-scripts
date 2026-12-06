@@ -249,3 +249,15 @@ test('savesFor tells whether the money for the hacking augmentations that have t
   assert.equal(savesFor({ cost: 45e9, money: 50e9 }), false);
   assert.equal(savesFor({ cost: 0, money: 0 }), false);
 });
+
+test('planPurchases takes the prerequisites along that an augmentation that matters needs', () => {
+  // Gen V (+30 % hacking) needs Gen IV, which is worth little by itself, which needs Gen III.
+  const three = offer('Gen III', 1e9, { value: 0.086 });
+  const four = offer('Gen IV', 1.2e9, { value: 0.03, prereqs: ['Gen III'] });
+  const five = offer('Gen V', 4.3e9, { value: 0.26, prereqs: ['Gen IV'] });
+  const cheap = [1, 2, 3, 4].map((i) => offer(`cheap${i}`, 0.9e9, { value: 0.05 }));
+  const plan = planPurchases([...cheap, three, four, five], [], 17e9, 1.767); // the chain costs 1 + 1.2 x 1.77 + 4.3 x 3.12 = 16.5
+  assert.ok(['Gen III', 'Gen IV', 'Gen V'].every((name) => plan.some((p) => p.name === name)), plan.map((p) => p.name).join(','));
+  // A prerequisite nobody offers keeps the augmentation out.
+  assert.deepEqual(planPurchases([offer('orphan', 1e6, { value: 1, prereqs: ['missing'] })], [], 1e9, 1.767), []);
+});

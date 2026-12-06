@@ -13,8 +13,9 @@ const MAX_OFFSET_MS = 600000; // longest extra delay for a wave appended behind 
 const REP_WORKER = 'w/rep.js'; // raises the reputation gain of faction work while it runs
 const REP_RAM = 4;
 const REP_PART = 0.2; // share of the idle threads that boost reputation (the boost grows only with their logarithm)
-// The experience row of the status: fleet.js buys servers for experience only while it says 'training'.
-const XP_ROW = { last: 'training', near: 'training', far: 'building', enough: 'enough' };
+// The experience row of the status: fleet.js buys servers while it says 'training' (measured: without
+// them the income of an install window fell to a third), with all the money in the 'last step'.
+const XP_ROW = { last: 'last step', near: 'training', far: 'training', enough: 'enough' };
 const TRAINER = 'w/train.js'; // weakens in a loop for experience
 const XP_TAG = 'xp'; // last argument of these workers, tells them apart from the waves
 const CHARGE_WORKER = 'w/charge.js'; // charges one fragment of Stanek's Gift
