@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HARMONIZER, NFG, RED_PILL, available, gameClock, installState, waitsForGraft, planPurchases, shouldInstall } from './augs.js';
+import { HARMONIZER, NFG, RED_PILL, available, gameClock, installState, waitsForGraft, planPurchases, priceStep, shouldInstall, worth } from './augs.js';
 
 const offer = (name, price, over = {}) => ({ name, faction: 'F', price, repReq: 10, rep: 100, prereqs: [], ...over });
 
@@ -15,16 +15,37 @@ test('available keeps unowned augmentations with enough reputation, once each', 
   assert.deepEqual(available(offers, ['C']).map((o) => `${o.name}@${o.faction}`), ['A@F']);
 });
 
-test('planPurchases buys the most expensive first and applies the price step', () => {
+test('planPurchases buys everything affordable, the most expensive first, and applies the price step', () => {
   const offers = [offer('cheap', 10), offer('mid', 100), offer('top', 1000)];
   assert.deepEqual(planPurchases(offers, [], 1e9, 2), [
     { name: 'top', faction: 'F', cost: 1000 },
     { name: 'mid', faction: 'F', cost: 200 },
     { name: 'cheap', faction: 'F', cost: 40 },
   ]);
-  assert.deepEqual(planPurchases(offers, [], 1200, 2).map((p) => p.name), ['top', 'mid']);
-  assert.deepEqual(planPurchases(offers, [], 500, 2).map((p) => p.name), ['mid', 'cheap']);
   assert.deepEqual(planPurchases(offers, [], 5, 2), []);
+});
+
+test('planPurchases spends tight money on the most value per price', () => {
+  const offers = [offer('combat', 1000, { value: 0.1 }), offer('hacking', 600, { value: 0.5 }), offer('speed', 300, { value: 0.2 }), offer('useless', 50, { value: 0 })];
+  // 1000 would take all the money; hacking and speed together (600 + 2·300) cost 1200.
+  assert.deepEqual(planPurchases(offers, [], 1250, 2).map((p) => p.name), ['hacking', 'speed']);
+  // What is left goes to the next best that still fits, here the useless one (600 + 600 + 4·50).
+  assert.deepEqual(planPurchases(offers, [], 1400, 2).map((p) => p.name), ['hacking', 'speed', 'useless']);
+  assert.deepEqual(planPurchases(offers, [], 700, 2).map((p) => p.name), ['hacking', 'useless']);
+});
+
+test('worth weighs what the run is waiting for: hacking level first', () => {
+  assert.ok(worth({ hacking: 1.1 }, 'a') > worth({ strength: 1.1, defense: 1.1, dexterity: 1.1, agility: 1.1 }, 'b'));
+  assert.ok(worth({ hacking_exp: 1.2 }, 'a') > worth({ company_rep: 3 }, 'b'));
+  assert.equal(worth({ company_rep: 3, crime_money: 2 }, 'a'), 0);
+  assert.ok(worth({}, RED_PILL) > worth({ hacking: 2 }, 'a'));
+  assert.ok(worth({}, HARMONIZER) > worth({ strength: 1.2 }, 'a'));
+});
+
+test('priceStep follows Source-File 11', () => {
+  assert.equal(priceStep(0), 1.9);
+  assert.equal(priceStep(3), 1.9 * 0.93);
+  assert.equal(priceStep(undefined), 1.9);
 });
 
 test('planPurchases respects prerequisites', () => {

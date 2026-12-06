@@ -1,5 +1,5 @@
 // One-shot: buys augmentations when a worthwhile batch is affordable and then installs them.
-import { NFG, available, gameClock, installState, waitsForGraft, planPurchases, shouldInstall } from '../lib/augs.js';
+import { NFG, available, gameClock, installState, waitsForGraft, planPurchases, priceStep, shouldInstall, worth } from '../lib/augs.js';
 import { statusFile, statusText } from '../lib/status.js';
 import { guarded } from '../lib/guard.js';
 
@@ -30,6 +30,7 @@ const offersOf = (ns, faction) => {
     price: sing.getAugmentationPrice(name),
     repReq: sing.getAugmentationRepReq(name),
     prereqs: sing.getAugmentationPrereq(name),
+    value: worth(sing.getAugmentationStats(name), name),
   }));
 };
 
@@ -47,7 +48,7 @@ export const main = guarded('act/augs.js', async (ns) => {
   const factions = ns.getPlayer().factions;
   const owned = sing.getOwnedAugmentations(true);
   const queued = owned.filter((name) => !sing.getOwnedAugmentations(false).includes(name));
-  const plan = planPurchases(available(factions.flatMap((f) => offersOf(ns, f)), owned), owned, ns.getServerMoneyAvailable('home'));
+  const plan = planPurchases(available(factions.flatMap((f) => offersOf(ns, f)), owned), owned, ns.getServerMoneyAvailable('home'), priceStep(ns.getResetInfo().ownedSF.get(11)));
   const clock = gameClock({ state: JSON.parse(ns.read(CLOCK_FILE) || 'null'), reset: ns.getResetInfo().lastAugReset, now: Date.now(), speed: Number(ns.read(SPEED_FILE) || 1) });
   ns.write(CLOCK_FILE, JSON.stringify(clock), 'w');
   const minutes = clock.minutes;

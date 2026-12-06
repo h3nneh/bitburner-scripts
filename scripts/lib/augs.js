@@ -6,7 +6,8 @@ export const RED_PILL = 'The Red Pill';
 // one raises the reputation per infiltration by a fifth, the others only ease minigames the bot solves anyway.
 export const HARMONIZER = 'SoA - phyzical WKS harmonizer';
 const SOA_PREFIX = 'SoA - ';
-const PRICE_STEP = 1.9; // each purchase multiplies all later prices
+const PRICE_STEP = 1.9;
+const MIN_VALUE = 1e-6; // so that worthless ones are still ranked by price // each purchase multiplies all later prices
 const YOUNG = 0.5; // share of the favor Daedalus needs below which its reputation is given up for a batch
 const BATCH = 6; // install as soon as this many are queued
 // Or fewer after a long while (game minutes): an install costs the money and the cloud servers.
@@ -19,22 +20,47 @@ export const available = (offers, owned) =>
     .filter((o) => o.name !== NFG && !owned.includes(o.name) && o.rep >= o.repReq)
     .filter((o, index, list) => list.findIndex((other) => other.name === o.name) === index);
 
-// Purchase order: always the most expensive one that is affordable and has its prerequisites.
+// What an augmentation is worth to the run, from its multipliers: the run waits for hacking level
+// 2500 most of the time, so the hacking multiplier counts in full; the rest is my estimate of how
+// much it shortens that wait or the reputation needed (combat and charisma open better infiltration targets).
+const WEIGHTS = { hacking: 1, hacking_speed: 0.2, hacking_exp: 0.1, hacking_money: 0.1, hacking_grow: 0.05, faction_rep: 0.05, strength: 0.1, defense: 0.1, dexterity: 0.1, agility: 0.1, charisma: 0.1 };
+const NAMED = { [RED_PILL]: 100, [HARMONIZER]: 0.2 };
+
+// stats: the multipliers of ns.singularity.getAugmentationStats.
+export const worth = (stats, name) => NAMED[name] ?? Object.entries(WEIGHTS).reduce((sum, [key, weight]) => sum + weight * Math.log(stats[key] ?? 1), 0);
+
+// Source-File 11 lowers the factor by which every purchase raises the later prices.
+const STEP_CUT = [1, 0.96, 0.94, 0.93];
+export const priceStep = (sf11) => PRICE_STEP * (STEP_CUT[sf11 ?? 0] ?? STEP_CUT.at(-1));
+
+// The cheapest order for a set: the most expensive that has its prerequisites first. Offers whose
+// prerequisites are neither owned nor in the set are left out.
+const sequence = (set, have) => {
+  const next = set.filter((o) => o.prereqs.every((name) => have.includes(name))).toSorted((a, b) => b.price - a.price)[0];
+  return next === undefined ? [] : [next, ...sequence(set.filter((o) => o !== next), [...have, next.name])];
+};
+
+const priced = (order, step) => order.map((o, index) => ({ name: o.name, faction: o.faction, cost: o.price * step ** index }));
+const total = (order, step) => priced(order, step).reduce((sum, p) => sum + p.cost, 0);
+
+// One pass over the offers by value per price: each joins the set if all of it can still be paid.
+const grown = ({ set, offers, owned, money, step }) =>
+  offers.reduce((chosen, o) => {
+    if (chosen.includes(o)) return chosen;
+    const order = sequence([...chosen, o], owned);
+    return order.length === chosen.length + 1 && total(order, step) <= money ? [...chosen, o] : chosen;
+  }, set);
+
+// What to buy with the money: the set with the most value per price (offers without `value` count
+// alike), bought in its cheapest order. Returns [{ name, faction, cost }].
 export const planPurchases = (offers, owned, money, step = PRICE_STEP) => {
-  const pick = (state) => {
-    const ready = state.left.filter((o) => o.prereqs.every((name) => state.have.includes(name)));
-    const next = ready.toSorted((a, b) => b.price - a.price).find((o) => o.price * state.factor <= state.money);
-    if (next === undefined) return state.bought;
-    const cost = next.price * state.factor;
-    return pick({
-      left: state.left.filter((o) => o.name !== next.name),
-      have: [...state.have, next.name],
-      factor: state.factor * step,
-      money: state.money - cost,
-      bought: [...state.bought, { name: next.name, faction: next.faction, cost }],
-    });
+  const density = (o) => Math.max(o.value ?? 1, MIN_VALUE) / o.price;
+  const ranked = offers.toSorted((a, b) => density(b) - density(a));
+  const settle = (set) => {
+    const more = grown({ set, offers: ranked, owned, money, step });
+    return more.length === set.length ? set : settle(more); // again: a prerequisite may have joined
   };
-  return pick({ left: offers, have: owned, factor: 1, money, bought: [] });
+  return priced(sequence(settle([]), owned), step);
 };
 
 // An install wipes the Daedalus reputation, so with Daedalus joined it only pays once the favor it
