@@ -2,6 +2,7 @@
 import { gameClock } from './lib/augs.js';
 import { markText, milestones, runRows, freshNode } from './lib/bitnodes.js';
 import { capabilities, lacking } from './lib/caps.js';
+import { corpVerdict } from './lib/corp.js';
 import { statusFile, statusText } from './lib/status.js';
 import { ERRORS_FILE, errorLog, guarded, recent } from './lib/guard.js';
 
@@ -134,10 +135,11 @@ const showErrors = (ns) => {
 };
 
 // One round: keeps the daemons alive, runs the actions in turn and reports.
-const cycle = async (ns, caps) => {
+// off: { script: why it is not started in this BitNode }.
+const cycle = async (ns, caps, off) => {
   applyRestarts(ns);
   applyRuns(ns);
-  const daemons = DAEMONS.map((entry) => [entry[0], blocked(entry[0], caps) ?? ensure(ns, entry)]);
+  const daemons = DAEMONS.map((entry) => [entry[0], blocked(entry[0], caps) ?? off[entry[0]] ?? ensure(ns, entry)]);
   const actions = [];
   for (const script of ACTIONS) actions.push([script, blocked(script, caps) ?? (await runOnce(ns, script))]);
   tickNodeClock(ns);
@@ -155,7 +157,10 @@ export async function main(ns) {
   if (freshNode(reset)) ns.write(CHARGE_FILE, '[]', 'w'); // the fragments of the last BitNode are gone
   const caps = capabilities(reset);
   ns.write(CAPS_FILE, JSON.stringify(caps), 'w');
-  const round = guarded('main.js', (game) => cycle(game, caps)); // an exception costs one round, not the whole suite
+  // A corporation that cannot pay back within the BitNode only costs RAM and holds back cash (lib/corp.js).
+  const corp = corpVerdict({ node: reset.currentNode, runs: JSON.parse(ns.read(RUNS_FILE) || '[]') });
+  const off = corp.worth ? {} : { 'corp.js': `waits: ${corp.reason}` };
+  const round = guarded('main.js', (game) => cycle(game, caps, off)); // an exception costs one round, not the whole suite
   while (true) {
     await round(ns);
     await ns.sleep(CYCLE_MS);

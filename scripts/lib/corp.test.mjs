@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { RATIOS, boostPurchases, boostTargets, bribes, nextHire, nextProductName, nextResearch, priceStep, shouldAccept, weakestProduct, within } from './corp.js';
+import { RATIOS, addBribed, boostPurchases, boostTargets, bribes, corpStage, corpVerdict, dividendShare, nextHire, nextProductName, nextResearch, priceStep, shouldAccept, typicalHours, weakestProduct, within } from './corp.js';
 
 const jobs = (ops = 0, eng = 0, bus = 0, man = 0, rnd = 0) => ({ Operations: ops, Engineer: eng, Business: bus, Management: man, 'Research & Development': rnd });
 
@@ -61,4 +61,46 @@ test('product helpers name the next product and find the weakest finished one', 
 test('within compares a cost with a share of the funds', () => {
   assert.equal(within(10, 1000, 0.01), true);
   assert.equal(within(11, 1000, 0.01), false);
+});
+
+const run = (node, gameHours) => ({ node, level: 1, gameHours, realMinutes: 7, marks: {} });
+
+test('typicalHours is the median of the last runs of that BitNode', () => {
+  const runs = [run(12, 20), run(5, 3), run(12, 11), run(12, 12), run(12, 10.5)];
+  assert.equal(typicalHours(runs, 12), 11.5);
+  assert.equal(typicalHours(runs, 12, 3), 11);
+  assert.equal(typicalHours(runs, 5), 3);
+  assert.equal(typicalHours(runs, 7), null);
+  assert.equal(typicalHours([], 12), null);
+});
+
+test('corpVerdict runs the corporation only where it can pay back', () => {
+  const short = [run(12, 12), run(12, 11)];
+  assert.deepEqual(corpVerdict({ node: 3, runs: [] }), { worth: true, reason: 'seed money in BitNode 3' });
+  assert.equal(corpVerdict({ node: 12, runs: short }).worth, false);
+  assert.match(corpVerdict({ node: 12, runs: short }).reason, /11\.5 h/);
+  assert.equal(corpVerdict({ node: 12, runs: [] }).worth, false);
+  assert.match(corpVerdict({ node: 12, runs: [] }).reason, /no finished run/);
+  assert.equal(corpVerdict({ node: 9, runs: [run(9, 30), run(9, 40)] }).worth, true);
+  assert.equal(corpVerdict({ node: 3, runs: [], softcap: 0.1 }).worth, false);
+});
+
+test('dividendShare applies the tribute exponent of the BitNode', () => {
+  assert.equal(dividendShare(1e9, 1, 1), 1e9 ** 0.85);
+  assert.ok(Math.abs(dividendShare(2e12, 0.1, 0.8) - (2e11) ** 0.65) < 1);
+  assert.equal(dividendShare(0, 1, 1), 0);
+});
+
+test('corpStage tells the stage and what the corporation waits for', () => {
+  assert.deepEqual(corpStage(null, { seed: 150e9 }), { stage: 'not founded', waits: 'seed 150b from the player' });
+  assert.deepEqual(corpStage({ public: false, round: 2, valuation: 1e11 }, { bribeAt: 1e14 }), { stage: 'private, round 2 of 4', waits: 'investor offer to level off' });
+  assert.deepEqual(corpStage({ public: false, round: 5, valuation: 1e11 }, { bribeAt: 1e14 }), { stage: 'private, rounds done', waits: 'a finished product to go public' });
+  assert.deepEqual(corpStage({ public: true, round: 5, valuation: 1e12 }, { bribeAt: 1e14 }), { stage: 'public', waits: 'valuation 100t for bribes' });
+  assert.deepEqual(corpStage({ public: true, round: 5, valuation: 2e14 }, { bribeAt: 1e14 }), { stage: 'public', waits: 'nothing' });
+});
+
+test('addBribed sums the bribed reputation of one BitNode', () => {
+  assert.deepEqual(addBribed(null, 7, 100), { reset: 7, rep: 100 });
+  assert.deepEqual(addBribed({ reset: 7, rep: 100 }, 7, 50), { reset: 7, rep: 150 });
+  assert.deepEqual(addBribed({ reset: 6, rep: 100 }, 7, 0), { reset: 7, rep: 0 });
 });

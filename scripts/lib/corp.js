@@ -41,7 +41,7 @@ export const priceStep = (multiplier, product) => {
 const STAGNANT = 1.05;
 
 // offers: the investment offers of the last cycles, oldest first.
-export const shouldAccept = (offers, window) => offers.length >= window && offers[0] > 0 && offers.at(-1) <= offers.at(-window) * STAGNANT;
+export const shouldAccept = (offers, span) => offers.length >= span && offers[0] > 0 && offers.at(-1) <= offers.at(-span) * STAGNANT;
 
 // The next research in order, once the points cover twice its cost; null otherwise.
 export const nextResearch = (order, done, points, costOf) => {
@@ -58,3 +58,63 @@ export const nextProductName = (names) => `P-${Math.max(0, ...names.map((name) =
 export const weakestProduct = (products) => products.filter((p) => p.developmentProgress >= 100).toSorted((a, b) => a.rating - b.rating)[0]?.name ?? null;
 
 export const within = (cost, funds, part) => cost <= funds * part;
+
+// --- Whether the corporation is worth running at all ---------------------------------------------
+// Outside BitNode 3 the player pays the 150b seed. Money reaches the player only as dividends,
+// taxed to (dividends)^(CorporationSoftcap - 0.15), or as share sales after going public, worth
+// about the valuation once; bribes need a valuation of 100t and cost 1e9 per reputation point,
+// a thousand times what a faction donation costs. Measured in BN12.17 with this suite: founded at
+// game hour 8 when 150b were spare, 4 rounds taken by hour 9.6 at valuations of 10b to 100b,
+// funds 4.6b and profit 130k/s at hour 10.7 while the player held 57t. A corporation pays back
+// only in BitNode 3 or in BitNodes that run for days.
+const SEED_NODE = 3;
+const LONG_NODE_HOURS = 24; // typical game hours of a BitNode from which a self-funded corporation may pay back
+const MIN_SOFTCAP = 0.15; // below it the game refuses to create a corporation
+const RECENT_RUNS = 5;
+
+const median = (values) => {
+  const sorted = values.toSorted((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+};
+
+// runs: [{ node, gameHours }], oldest first (data/runs.txt). Median game hours of the last runs of `node`, null without any.
+export const typicalHours = (runs, node, count = RECENT_RUNS) => {
+  const hours = runs.filter((r) => r.node === node).slice(-count).map((r) => r.gameHours);
+  return hours.length === 0 ? null : median(hours);
+};
+
+// node: current BitNode, runs: finished runs, softcap: BitNode multiplier CorporationSoftcap.
+// Returns { worth, reason }; main.js starts corp.js only when worth is true.
+export const corpVerdict = ({ node, runs, softcap = 1 }) => {
+  if (softcap < MIN_SOFTCAP) return { worth: false, reason: 'switched off by the BitNode' };
+  if (node === SEED_NODE) return { worth: true, reason: 'seed money in BitNode 3' };
+  const hours = typicalHours(runs, node);
+  if (hours === null) return { worth: false, reason: `no finished run of BN${node} yet, a self-funded corporation needs ${LONG_NODE_HOURS}+ h` };
+  const reason = `BN${node} runs last ${Math.round(hours * 10) / 10} h, a self-funded corporation needs ${LONG_NODE_HOURS}+ h`;
+  return { worth: hours >= LONG_NODE_HOURS, reason };
+};
+
+// What the player receives from `total` dividends of one cycle when owning `owned` of the shares.
+export const dividendShare = (total, owned, softcap) => (total * owned) ** (1 - (1 - softcap + 0.15));
+
+const UNITS = [[1e15, 'q'], [1e12, 't'], [1e9, 'b'], [1e6, 'm'], [1e3, 'k']];
+
+// 150e9 -> '150b'
+export const short = (value) => {
+  const [size, unit] = UNITS.find(([limit]) => Math.abs(value) >= limit) ?? [1, ''];
+  return `${Math.round((value / size) * 100) / 100}${unit}`;
+};
+
+const ROUNDS = 4;
+
+// corp: { public, round, valuation } or null. limits: { seed, bribeAt }. Returns { stage, waits } for the card.
+export const corpStage = (corp, limits) => {
+  if (corp === null) return { stage: 'not founded', waits: `seed ${short(limits.seed)} from the player` };
+  if (corp.public) return { stage: 'public', waits: corp.valuation < limits.bribeAt ? `valuation ${short(limits.bribeAt)} for bribes` : 'nothing' };
+  if (corp.round <= ROUNDS) return { stage: `private, round ${corp.round} of ${ROUNDS}`, waits: 'investor offer to level off' };
+  return { stage: 'private, rounds done', waits: 'a finished product to go public' };
+};
+
+// Reputation bribed in the BitNode that started at `reset`; prev: { reset, rep } or null.
+export const addBribed = (prev, reset, rep) => ({ reset, rep: (prev?.reset === reset ? prev.rep : 0) + rep });

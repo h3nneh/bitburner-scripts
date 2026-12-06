@@ -61,12 +61,13 @@ export const finance = (ns, offers, ready) => {
   return ready.invest && shouldAccept(seen, WINDOW) && c.acceptInvestmentOffer() ? [] : seen;
 };
 
-// Buys faction reputation with corporation funds once the valuation allows it. Returns the count.
+// Buys faction reputation with corporation funds once the valuation allows it. Returns the reputation bought.
 export const bribeFactions = (ns) => {
   const c = ns.corporation;
   const k = c.getConstants();
   const corp = c.getCorporation();
   if (corp.valuation < k.bribeThreshold) return 0;
   const missing = JSON.parse(ns.read(MISSING_FILE) || '[]');
-  return bribes(missing, corp.funds, BRIBE_PART, k.bribeAmountPerReputation).filter((b) => c.bribe(b.faction, b.amount)).length;
+  const paid = bribes(missing, corp.funds, BRIBE_PART, k.bribeAmountPerReputation).filter((b) => c.bribe(b.faction, b.amount));
+  return paid.reduce((rep, b) => rep + b.amount / k.bribeAmountPerReputation, 0);
 };
