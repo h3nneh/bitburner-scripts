@@ -84,6 +84,10 @@ Source-File levels active (`{}`: none, as in a first game: 8 GB home, no Singula
 `b1t_flum3.exe` is written beforehand and stays on home, so `run b1t_flum3.exe` on the terminal leaves
 a rehearsal that got stuck.
 
+The file may hold a list of requests. `campaign(from, to)` in `lib/bitnodes.js` makes one from the
+plan: each BitNode with the levels the steps before it gave. Back in BitNode 12 after a rehearsal,
+`act/rehearse.js` starts the next request at once (the BitFlume gives the running BitNode 12 up).
+
 First result: BitNode 1 as a first game, from `run boot.js` on 8 GB to the next BitNode's start
 without a single Singularity call, took 17.3 game hours.
 
