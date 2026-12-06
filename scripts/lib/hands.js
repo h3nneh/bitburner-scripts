@@ -1,5 +1,5 @@
 // Pure: what a player would click for each action the Singularity API would otherwise do.
-// A step is [kind, ...what]; hand/do.js carries the steps out on the game's page:
+// A step is [kind, ...what]; carryOut (lib/screen.js) carries the steps out on the game's page:
 //   ['menu', name]        an entry of the side bar
 //   ['row', name, label]  the button `label` next to the text `name`
 //   ['button', start]     a button whose text starts with `start`
@@ -11,6 +11,8 @@ const VENDOR = 'Alpha Enterprises'; // sells the Tor router and the upgrades of 
 const UNFOCUS = 'Do something else simultaneously';
 
 const VENDOR_CITY = 'Sector-12';
+const CASINO = 'Iker Molina Casino';
+const CASINO_CITY = 'Aevum';
 const trip = (city) => [['menu', 'Travel'], ['city', city], ['maybe', 'Travel']];
 // The way to the vendor: a trip first unless the player is there (`from`: the player's city).
 const vendor = (from, button) => [...(from === VENDOR_CITY ? [] : trip(VENDOR_CITY)), ['menu', 'City'], ['place', VENDOR], ['button', button]];
@@ -25,6 +27,7 @@ export const ACTIONS = {
   ram: (from) => vendor(from, "Upgrade 'home' RAM"),
   cores: (from) => vendor(from, "Upgrade 'home' cores"),
   tor: (from) => vendor(from, 'Purchase TOR router'),
+  casino: (from) => [...(from === CASINO_CITY ? [] : trip(CASINO_CITY)), ['menu', 'City'], ['place', CASINO]],
 };
 
 // The steps of an action for a player in the city `from`, or null when there is no such action.
@@ -35,4 +38,7 @@ export const stepsFor = (action, args, from = '') => ACTIONS[action]?.(from, ...
 export const backdoorLine = (route) => [route[0], ...route.slice(1).map((host) => `connect ${host}`), 'backdoor'].join('; ');
 // lines: what the terminal printed since. True once the back door of `host` is open.
 export const backdoorDone = (lines, host) => lines.some((line) => line.includes(`Backdoor on '${host}' successful`));
+
+// lock: the text of data/ui.txt. One script at a time clicks on the page; the others come back later.
+export const free = (lock) => lock === '';
 

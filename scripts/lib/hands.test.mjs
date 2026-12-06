@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ACTIONS, backdoorDone, backdoorLine, stepsFor } from './hands.js';
+import { ACTIONS, backdoorDone, backdoorLine, free, stepsFor } from './hands.js';
 import { cityLetter, place, press, rowButton } from './ui.js';
 
 // A small stand-in for the page: nodes with a tag, text, children and handlers.
@@ -67,4 +67,15 @@ test('backdoorLine is what a player types to reach a server and open its back do
   assert.equal(backdoorDone(['Connected to CSEC', "Backdoor on 'CSEC' successful!"], 'CSEC'), true);
   assert.equal(backdoorDone(['Connected to CSEC', '[||||----] '], 'CSEC'), false);
   assert.equal(backdoorDone(["Backdoor on 'iron-gym' successful!"], 'CSEC'), false);
+});
+
+test('free tells whether the page is nobody\'s: one script at a time clicks on it', () => {
+  assert.equal(free(''), true);
+  assert.equal(free('casino'), false);
+  assert.equal(free('hands'), false);
+});
+
+test('the casino is entered on the city map of Aevum, after a trip when the player is elsewhere', () => {
+  assert.deepEqual(stepsFor('casino', [], 'Aevum'), [['menu', 'City'], ['place', 'Iker Molina Casino']]);
+  assert.deepEqual(stepsFor('casino', [], 'Sector-12'), [['menu', 'Travel'], ['city', 'Aevum'], ['maybe', 'Travel'], ['menu', 'City'], ['place', 'Iker Molina Casino']]);
 });

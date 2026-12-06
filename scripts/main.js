@@ -6,6 +6,7 @@ import { corpVerdict } from './lib/corp.js';
 import { statusFile, statusText } from './lib/status.js';
 import { ERRORS_FILE, errorLog, guarded, recent } from './lib/guard.js';
 
+const UI_FILE = 'data/ui.txt'; // the page lock (lib/screen.js)
 const HOME_RESERVE = 80; // GB the hack manager leaves free on home for everything else
 // [script, home RAM in GB from which it is started, ...args]
 const DAEMONS = [
@@ -156,6 +157,7 @@ const cycle = async (ns, caps, off) => {
 export async function main(ns) {
   ns.disableLog('ALL');
   ns.write(LIQUIDATE_FILE, '', 'w');
+  ns.write(UI_FILE, '', 'w'); // nothing started before this has the game's page
   ns.ls('home', STATUS_DIR).forEach((file) => ns.rm(file)); // cards of modules that do not run (yet) would only mislead
   const reset = ns.getResetInfo();
   if (freshNode(reset)) ns.write(CHARGE_FILE, '[]', 'w'); // the fragments of the last BitNode are gone

@@ -67,6 +67,13 @@ export const submit = (doc, command) => {
   props.onKeyDown(ENTER);
   return true;
 };
+// One look of a command that waits for the terminal: sends it once the input shows it, types it when
+// the terminal shows, else opens the terminal. True once sent.
+export const enter = (doc, command) => {
+  if (submit(doc, command)) return true;
+  if (!fill(doc, command)) menuItem(doc, 'Terminal')?.click();
+  return false;
+};
 
 // One turn of the browser's task queue: the page draws in such turns, however fast the game time runs.
 export const turn = (scope) =>

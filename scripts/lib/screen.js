@@ -1,7 +1,8 @@
 // The live page for the hand/* actions: lib/ui.js finds things on a page, this file supplies the
 // real one and the waiting. Page access through globalThis costs no RAM.
 import { BOOST_KEY } from './boost.js';
-import { menuItem } from './ui.js';
+import { free } from './hands.js';
+import { buttonWith, cityLetter, enter, menuItem, place, press, rowButton } from './ui.js';
 
 const DRAW_MS = 20; // real time between two looks at the page
 const POLL_MS = 200; // game time
@@ -23,14 +24,65 @@ export const until = async (found, looks = 100) => {
   return null;
 };
 
+const SHORT = 15; // looks for something that may not come (a confirmation that is switched off)
+const TARGETS = {
+  menu: ([name]) => menuItem(page(), name),
+  row: ([name, label]) => rowButton(page(), name, label),
+  button: ([start]) => buttonWith(page(), start),
+  maybe: ([start]) => buttonWith(page(), start),
+  place: ([name]) => place(page(), name),
+  city: ([name]) => cityLetter(page(), name),
+};
+
+// Carries out one step (lib/hands.js): null when it worked (or was not needed), else what went wrong.
+const done = async ([kind, ...what]) => {
+  const target = await until(() => TARGETS[kind](what), kind === 'maybe' ? SHORT : undefined);
+  if (target === null) return kind === 'maybe' ? null : 'not there';
+  const pressed = kind === 'menu' ? (target.click(), true) : press(target);
+  await pause();
+  return pressed ? null : 'disabled';
+};
+
+// The first step that fails, as text with the reason, or null when all worked.
+export const carryOut = async (steps) => {
+  for (const step of steps) {
+    const wrong = await done(step);
+    if (wrong !== null) return `${step.join(' ')} (${wrong})`;
+  }
+  return null;
+};
+
 // Takes the page for this script (infil.js keeps off) and waits in game time until the side bar is
-// back; false when it does not come. The page is given back when the script ends.
+// back; false when another script has the page or the side bar does not come. The page is given back
+// when the script ends.
 export const takePage = async (ns) => {
+  if (!free(ns.read(UI_FILE))) return false;
   ns.write(UI_FILE, 'hands', 'w');
-  ns.atExit(() => ns.write(UI_FILE, '', 'w'));
+  ns.atExit(() => ns.write(UI_FILE, '', 'w'), 'page');
   for (let i = 0; i < FREE_POLLS; i += 1) {
     if (menuItem(page(), 'Terminal') !== undefined) return true;
     await ns.sleep(POLL_MS);
   }
   return false;
+};
+
+const LATER_MS = 100; // real time
+const LATER_TRIES = 600; // one real minute
+const LATER_KEY = '__claudeLater'; // the one command that waits on the page
+// Enters `command` on the terminal once the calling script has ended, e.g. `run main.js` after an
+// install: that stops every script and leaves the augmentation page showing, but what waits on the
+// page lives on. One command waits at a time; it stops as soon as it is sent.
+export const typeLater = (ns, command) => {
+  const later = globalThis[BOOST_KEY]?.timeout ?? globalThis.setTimeout;
+  const state = { ended: false };
+  globalThis[LATER_KEY] = state;
+  ns.atExit(() => {
+    state.ended = true;
+  }, 'typeLater');
+  const look = (left) => {
+    if (left <= 0 || globalThis[LATER_KEY] !== state) return;
+    if (state.ended && enter(page(), command)) return;
+    later.call(globalThis, () => look(left - 1), LATER_MS);
+  };
+  later.call(globalThis, () => look(LATER_TRIES), LATER_MS);
 };

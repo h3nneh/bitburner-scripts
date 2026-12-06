@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buttonWith, fill, lastLines, linesAfter, menuItem, propsOf, shown, submit } from './ui.js';
+import { buttonWith, enter, fill, lastLines, linesAfter, menuItem, propsOf, shown, submit } from './ui.js';
 
 const element = (text, more = {}) => ({ textContent: text, ...more });
 const fakePage = (found) => ({ querySelectorAll: (query) => found[query] ?? [], getElementById: (id) => found[`#${id}`] ?? null });
@@ -47,4 +47,21 @@ test('shown waits turn by turn until something is found', async () => {
   let calls = 0;
   assert.equal(await shown(scope, () => (calls += 1) >= 3 && 'there'), 'there');
   assert.equal(await shown(scope, () => null, 5), null);
+});
+
+test('enter sends a command however the page stands: opens the terminal, types, then sends', () => {
+  const sent = [];
+  const clicks = [];
+  const input = { __reactProps$x: { value: '', onChange: (event) => { input.__reactProps$x.value = event.target.value; }, onKeyDown: () => sent.push(input.__reactProps$x.value) } };
+  const menu = element('Terminal', { click: () => clicks.push('Terminal') });
+  const away = fakePage({ '.MuiListItemButton-root': [menu] });
+  assert.equal(enter(away, 'run main.js'), false); // another page shows: go to the terminal
+  assert.deepEqual(clicks, ['Terminal']);
+  const there = fakePage({ '.MuiListItemButton-root': [menu], '#terminal-input': input });
+  assert.equal(enter(there, 'run main.js'), false); // typed, not yet drawn
+  assert.deepEqual(sent, []);
+  assert.equal(enter(there, 'run main.js'), true);
+  assert.deepEqual(sent, ['run main.js']);
+  assert.deepEqual(clicks, ['Terminal']);
+  assert.equal(enter(fakePage({}), 'run main.js'), false); // no side bar either: wait
 });

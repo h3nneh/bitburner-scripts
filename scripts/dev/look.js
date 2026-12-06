@@ -1,8 +1,7 @@
 // Dev one-shot: carries out page steps (JSON list as in lib/hands.js) and writes what the page then
 // shows to data/look.txt: headings, texts and buttons. For learning a page before automating it.
 // e.g. run dev/look.js '[["menu","Factions"],["row","NiteSec","Details"]]'
-import { carryOut } from '../hand/do.js';
-import { page, takePage } from '../lib/screen.js';
+import { carryOut, page, takePage } from '../lib/screen.js';
 import { menuItem } from '../lib/ui.js';
 import { guarded } from '../lib/guard.js';
 

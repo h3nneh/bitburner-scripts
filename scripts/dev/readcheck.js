@@ -1,8 +1,7 @@
 // Dev one-shot: compares what lib/reads.js reads off the page with the Singularity API.
 // Writes data/readcheck.txt. Arg: a joined faction whose augmentation list is compared.
-import { carryOut } from '../hand/do.js';
 import { augList, factionList } from '../lib/reads.js';
-import { page, takePage } from '../lib/screen.js';
+import { carryOut, page, takePage } from '../lib/screen.js';
 import { menuItem } from '../lib/ui.js';
 import { guarded } from '../lib/guard.js';
 

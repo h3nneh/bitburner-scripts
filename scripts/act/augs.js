@@ -7,6 +7,8 @@ import { statusFile, statusText } from '../lib/status.js';
 import { guarded } from '../lib/guard.js';
 
 const RESTART = 'main.js';
+const HANDS_FILE = 'data/hands.txt'; // not empty: buy and install through the game's page (rehearsal of the mode without Singularity)
+const HAND_AUGS = 'hand/augs.js';
 const STOCKS = 'stocks.js';
 const FLAG = 'data/liquidate.txt'; // 'sell' asks the stock daemon to sell everything, it answers 'done'
 const VALUE_FILE = 'data/stocks-value.txt'; // value of the open stock positions, from stocks.js
@@ -67,9 +69,12 @@ const liftOf = (ns, stats) => {
   return { now: rate(sum), then: rate(sum * Math.exp(stats)) };
 };
 
+// The faction with the most reputation: NeuroFlux levels are bought there.
+const richest = (ns, factions) => factions.filter((name) => !NO_WORK.includes(name)).toSorted((a, b) => ns.singularity.getFactionRep(b) - ns.singularity.getFactionRep(a))[0];
+
 const spendRest = (ns, factions) => {
   const sing = ns.singularity;
-  const best = factions.toSorted((a, b) => sing.getFactionRep(b) - sing.getFactionRep(a))[0];
+  const best = richest(ns, factions);
   while (best !== undefined && sing.purchaseAugmentation(best, NFG));
   while (sing.upgradeHomeRam());
   while (sing.upgradeHomeCores());
@@ -116,6 +121,7 @@ export const main = guarded('act/augs.js', async (ns) => {
   const bought = names.map((name) => offers.find((o) => o.name === name)?.mults ?? {});
   ns.write(statusFile('mults'), statusText(multRows({ mults: ns.getPlayer().mults, batch: bought, levels: batch.levels, cost: plan.reduce((sum, p) => sum + p.cost, 0) }), Date.now()), 'w');
   if (!go || waitsForGraft({ names, grafting: sing.getCurrentWork()?.type === 'GRAFTING' }) || !stocksSold(ns)) return;
+  if (ns.read(HANDS_FILE) !== '') return void ns.run(HAND_AUGS, 1, JSON.stringify(plan.map((p) => [p.faction, p.name])), RESTART, richest(ns, factions) ?? ''); // it leaves at once while another script has the page
   plan.forEach((p) => sing.purchaseAugmentation(p.faction, p.name));
   spendRest(ns, factions);
   sing.installAugmentations(RESTART);
