@@ -37,6 +37,13 @@ export const chooseByWorth = (factions, excluded = []) => {
   return open.find((f) => f.name === FIRST) ?? best;
 };
 
+// levels: { faction: reputation to reach } (statDetour in lib/augs.js). The joined faction that still
+// lacks its level and is nearest to it, or null.
+export const detourFaction = (levels, factions) => {
+  const open = factions.filter((f) => levels[f.name] !== undefined && f.rep < levels[f.name]);
+  return open.toSorted((a, b) => levels[a.name] - a.rep - (levels[b.name] - b.rep))[0]?.name ?? null;
+};
+
 // Whether the player should work for the chosen faction. Infiltrations bring reputation many times
 // faster than faction work, so until the gang exists the player's time goes into karma instead.
 export const worthWorking = ({ choice, karmaDone, infiltrating }) => choice !== null && (!infiltrating || karmaDone || choice.name === FIRST);

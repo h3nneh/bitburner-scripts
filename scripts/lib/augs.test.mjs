@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GOVERNOR_GAIN, HARMONIZER, NFG, RED_PILL, available, gameClock, governorLevels, hackingGain, installState, waitsForGraft, planPurchases, priceStep, shouldInstall, stocksClear, worth, statGain, STAT_WEIGHTS, pendingAugs, savesFor } from './augs.js';
+import { GOVERNOR_GAIN, HARMONIZER, NFG, RED_PILL, available, gameClock, governorLevels, hackingGain, installState, waitsForGraft, planPurchases, priceStep, shouldInstall, stocksClear, worth, statGain, STAT_WEIGHTS, pendingAugs, savesFor, detours, statDetour } from './augs.js';
 
 const offer = (name, price, over = {}) => ({ name, faction: 'F', price, repReq: 10, rep: 100, prereqs: [], ...over });
 
@@ -260,4 +260,40 @@ test('planPurchases takes the prerequisites along that an augmentation that matt
   assert.ok(['Gen III', 'Gen IV', 'Gen V'].every((name) => plan.some((p) => p.name === name)), plan.map((p) => p.name).join(','));
   // A prerequisite nobody offers keeps the augmentation out.
   assert.deepEqual(planPurchases([offer('orphan', 1e6, { value: 1, prereqs: ['missing'] })], [], 1e9, 1.767), []);
+});
+
+test('statDetour finds the reputation that opens the stat augmentations, the cheapest gain first', () => {
+  const stat = (name, faction, rep, repReq, stats) => offer(name, 1e9, { faction, rep, repReq, stats });
+  const offers = [
+    stat('Legs', 'Syndicate', 5e3, 300e3, 0.12),
+    stat('Legs', 'gang', 290e3, 300e3, 0.12), // the infiltrations cannot pay into the gang
+    stat('Spine', 'Syndicate', 5e3, 90e3, 0.11),
+    stat('Heart', 'Volhaven', 0, 2e6, 0.4), // out of reach
+    stat('Owned', 'Syndicate', 5e3, 50e3, 0.3),
+    stat('Planned', 'Syndicate', 5e3, 50e3, 0.3),
+    stat('Ready', 'Tetrads', 50e3, 40e3, 0.2), // has its reputation: the plan takes it
+    stat('Brain', 'Syndicate', 5e3, 10e3, 0), // raises no stat
+    stat('Ribs', 'Tetrads', 50e3, 70e3, 0.05),
+  ];
+  const detour = statDetour({ offers, owned: ['Owned'], planned: ['Planned'], closed: ['gang'], reach: 400e3 });
+  assert.deepEqual(detour.levels, { Syndicate: 300e3, Tetrads: 70e3 });
+  assert.ok(Math.abs(detour.gain - 0.28) < 1e-9);
+  // With less reputation to spend only what pays most per reputation is taken.
+  assert.deepEqual(statDetour({ offers, owned: ['Owned'], planned: ['Planned'], closed: ['gang'], reach: 110e3 }).levels, { Tetrads: 70e3, Syndicate: 90e3 });
+  assert.deepEqual(statDetour({ offers: [], owned: [], planned: [] }), { gain: 0, levels: {} });
+});
+
+test('detours pays the stat augmentations first when they lift the infiltrations and the plan alone does not', () => {
+  const daedalus = { joined: true, favor: 3, favorGain: 17, favorNeeded: 299 };
+  const levels = { Syndicate: 300e3 };
+  assert.equal(detours({ daedalus, levels, lift: { now: 142, then: 146 }, reached: { now: 142, then: 291 }, level: 2600 }), true);
+  assert.equal(detours({ daedalus, levels, lift: { now: 142, then: 291 }, reached: { now: 142, then: 291 }, level: 2600 }), false); // the install comes now
+  assert.equal(detours({ daedalus, levels, lift: { now: 142, then: 146 }, reached: { now: 142, then: 187 }, level: 2600 }), false); // not worth a reset
+  assert.equal(detours({ daedalus, levels: {}, lift: { now: 142, then: 146 }, reached: { now: 142, then: 291 }, level: 2600 }), false);
+  assert.equal(detours({ daedalus: { ...daedalus, favor: 250, favorGain: 40 }, levels, lift: { now: 142, then: 146 }, reached: { now: 142, then: 291 }, level: 2600 }), false); // the donations are near
+  // Before Daedalus invites: once the hacking level is close and the augmentations are collected.
+  const before = { ...daedalus, joined: false };
+  assert.equal(detours({ daedalus: before, levels, lift: { now: 142, then: 146 }, reached: { now: 142, then: 291 }, level: 2100, installed: 48, required: 31 }), true);
+  assert.equal(detours({ daedalus: before, levels, lift: { now: 142, then: 146 }, reached: { now: 142, then: 291 }, level: 1500, installed: 48, required: 31 }), false);
+  assert.equal(detours({ daedalus: before, levels, lift: { now: 142, then: 146 }, reached: { now: 142, then: 291 }, level: 2100, installed: 20, required: 31 }), false);
 });

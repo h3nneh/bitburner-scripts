@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chooseByWorth, chooseFaction, missingRep, nextRep, trainingTask, worthPerRep, worthWorking } from './work.js';
+import { chooseByWorth, chooseFaction, missingRep, nextRep, trainingTask, worthPerRep, worthWorking, detourFaction } from './work.js';
 
 const faction = (name, rep, goals) => ({ name, rep, goals });
 
@@ -93,4 +93,12 @@ test('trainingTask gives up when the goal is out of reach in the time allowed', 
   assert.notEqual(trainingTask({ stats: fresh, goal: 400, rate: 10, limit: 36000 }), null);
   // A higher experience multiplier shortens it.
   assert.notEqual(trainingTask({ stats: fresh.map((s) => ({ ...s, expMult: 100 })), goal: 400, rate: 10, limit: 60 }), null);
+});
+
+test('detourFaction names the faction of the detour that is nearest to its reputation', () => {
+  const factions = [{ name: 'Syndicate', rep: 5e3 }, { name: 'Tetrads', rep: 50e3 }, { name: 'Aevum', rep: 1e3 }];
+  assert.equal(detourFaction({ Syndicate: 300e3, Tetrads: 70e3 }, factions), 'Tetrads');
+  assert.equal(detourFaction({ Syndicate: 300e3, Tetrads: 40e3 }, factions), 'Syndicate');
+  assert.equal(detourFaction({ Tetrads: 40e3, Gone: 1e6 }, factions), null);
+  assert.equal(detourFaction({}, factions), null);
 });

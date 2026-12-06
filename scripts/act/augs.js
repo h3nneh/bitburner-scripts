@@ -1,5 +1,5 @@
 // One-shot: buys augmentations when a worthwhile batch is affordable and then installs them.
-import { GOVERNOR_GAIN, NFG, RED_PILL, STAT_WEIGHTS, available, gameClock, governorLevels, hackingGain, installState, MIN_GAIN, PENDING_GAIN, pendingAugs, savesFor, waitsForGraft, planPurchases, priceStep, shouldInstall, statGain, stocksClear, worth } from '../lib/augs.js';
+import { GOVERNOR_GAIN, NFG, RED_PILL, STAT_WEIGHTS, available, detours, statDetour, gameClock, governorLevels, hackingGain, installState, MIN_GAIN, PENDING_GAIN, pendingAugs, savesFor, waitsForGraft, planPurchases, priceStep, shouldInstall, statGain, stocksClear, worth } from '../lib/augs.js';
 import { chooseTarget } from '../lib/infil.js';
 import { multRows } from '../lib/planrows.js';
 import { statusFile, statusText } from '../lib/status.js';
@@ -17,6 +17,8 @@ const FED_FILE = 'data/infil.txt'; // the faction the infiltrations pay into, fr
 const DAEDALUS = 'Daedalus';
 const CAPS_FILE = 'data/caps.txt';
 const WORTH_FILE = 'data/worth.txt'; // { augmentation: worth }, read by act/work.js to direct the reputation
+const DETOUR_FILE = 'data/detour.txt'; // { faction: reputation } the infiltrations pay first, read by act/work.js
+const GANG_FILE = 'data/gang.txt'; // the gang's faction, from act/work.js
 const AUGS_NEEDED = 30; // Daedalus' requirement where the BitNode multipliers cannot be read
 
 // Stock positions are lost on install: true once the stock daemon has sold everything.
@@ -92,6 +94,9 @@ export const main = guarded('act/augs.js', async (ns) => {
   const batch = batchGain(ns, { plan, queued, offers, factions });
   const gain = batch.hacking;
   const lift = liftOf(ns, batch.stats);
+  const detour = statDetour({ offers, owned, planned: names, closed: [ns.read(GANG_FILE)] });
+  const detouring = detours({ daedalus, levels: detour.levels, lift, reached: liftOf(ns, batch.stats + detour.gain), level: ns.getHackingLevel(), installed, required });
+  ns.write(DETOUR_FILE, detouring ? JSON.stringify(detour.levels) : '', 'w');
   const near = pendingAugs({ offers, owned, planned: names, fed: ns.read(FED_FILE) });
   const money = ns.getServerMoneyAvailable('home');
   const cost = planPurchases(available(offers, owned).filter((o) => o.hacking >= PENDING_GAIN), owned, Infinity, priceStep(ns.getResetInfo().ownedSF.get(11))).reduce((sum, p) => sum + p.cost, 0);
@@ -104,7 +109,7 @@ export const main = guarded('act/augs.js', async (ns) => {
   ns.write(INSTALL_FILE, state, 'w');
   const favor = daedalus.joined ? [['Daedalus favor', `${Math.floor(daedalus.favor)} + ${Math.floor(daedalus.favorGain)} of ${Math.ceil(daedalus.favorNeeded)}`]] : [];
   const lifted = daedalus.joined ? [['infiltration with this batch', `${Math.round(lift.now)} -> ${Math.round(lift.then)} reputation per second`]] : [];
-  const rows = [['installed', installed], ['queued', queued.length], ['affordable now', plan.map((p) => p.name).join(', ') || '-'], ['minutes since install', Math.round(minutes)], ...favor, ...lifted, ...(pending.length > 0 ? [['waiting for', pending.join(', ')]] : []), ['batch', `hacking +${Math.round((Math.exp(gain) - 1) * 100)} %, wants +${Math.round((Math.exp(MIN_GAIN) - 1) * 100)} %`], ['installing', go ? 'yes' : state === 'hold' ? 'no: earning Daedalus reputation' : state === 'collect' ? `no: collecting ${installed + counted.length}/${required}` : 'no']];
+  const rows = [['installed', installed], ['queued', queued.length], ['affordable now', plan.map((p) => p.name).join(', ') || '-'], ['minutes since install', Math.round(minutes)], ...favor, ...lifted, ...(detouring ? [['stats first', Object.entries(detour.levels).map(([faction, rep]) => `${faction} ${ns.format.number(rep)}`).join(', ')]] : []), ...(pending.length > 0 ? [['waiting for', pending.join(', ')]] : []), ['batch', `hacking +${Math.round((Math.exp(gain) - 1) * 100)} %, wants +${Math.round((Math.exp(MIN_GAIN) - 1) * 100)} %`], ['installing', go ? 'yes' : state === 'hold' ? 'no: earning Daedalus reputation' : state === 'collect' ? `no: collecting ${installed + counted.length}/${required}` : 'no']];
   ns.write(statusFile('augs'), statusText(rows, Date.now()), 'w');
   const bought = names.map((name) => offers.find((o) => o.name === name)?.mults ?? {});
   ns.write(statusFile('mults'), statusText(multRows({ mults: ns.getPlayer().mults, batch: bought, levels: batch.levels, cost: plan.reduce((sum, p) => sum + p.cost, 0) }), Date.now()), 'w');

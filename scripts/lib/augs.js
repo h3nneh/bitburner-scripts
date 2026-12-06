@@ -117,6 +117,42 @@ export const governorLevels = ({ price, repReq, rep, money, step = PRICE_STEP, l
   price > money || repReq > rep || levels >= GOVERNOR_MAX ? levels : governorLevels({ price: price * GOVERNOR_STEP * step, repReq: repReq * GOVERNOR_STEP, rep, money: money - price, step, levels: levels + 1 });
 
 // names: augmentations queued or about to be bought; minutes since the last install;
+const STAT_REACH = 600e3; // reputation the infiltrations may pay into other factions for the stats (about an hour)
+const DETOUR_LEVEL = 2000; // hacking level from which Daedalus is close enough to prepare for it
+
+// One step of statDetour: the augmentation that adds most per reputation still to earn joins.
+const detourStep = ({ left, levels, spent, gain, reach }) => {
+  const extra = (o) => Math.max(0, o.repReq - (levels[o.faction] ?? o.rep));
+  const fits = left.filter((o) => spent + extra(o) <= reach);
+  if (fits.length === 0) return null;
+  const best = fits.toSorted((a, b) => b.stats / (extra(b) + 1) - a.stats / (extra(a) + 1))[0];
+  return { left: left.filter((o) => o.name !== best.name), levels: { ...levels, [best.faction]: Math.max(levels[best.faction] ?? 0, best.repReq) }, spent: spent + extra(best), gain: gain + best.stats, reach };
+};
+
+// The reputation that would open the augmentations raising the infiltration stats: { gain (as
+// statGain), levels: { faction: reputation to reach } }, with at most `reach` reputation in all.
+// closed: factions the infiltrations cannot pay into (the gang's).
+export const statDetour = ({ offers, owned, planned, closed = [], reach = STAT_REACH }) => {
+  const ready = offers.filter((o) => o.rep >= o.repReq).map((o) => o.name);
+  const wanted = offers.filter((o) => (o.stats ?? 0) > 0 && !closed.includes(o.faction) && ![...owned, ...planned, ...ready].includes(o.name));
+  const nearest = [...new Set(wanted.map((o) => o.name))].map((name) => wanted.filter((o) => o.name === name).toSorted((a, b) => a.repReq - a.rep - (b.repReq - b.rep))[0]);
+  const walk = (state) => {
+    const next = detourStep(state);
+    return next === null ? state : walk(next);
+  };
+  const { gain, levels } = walk({ left: nearest, levels: {}, spent: 0, gain: 0, reach });
+  return { gain, levels };
+};
+
+// Whether the infiltrations pay those factions first: the stat augmentations would lift them to a
+// better company (reached: { now, then } with the detour), the plan alone does not (lift), and
+// Daedalus has invited or is about to. Its own reputation would be lost with that install anyway.
+export const detours = ({ daedalus, levels, lift, reached, level, installed = 0, required = 0 }) => {
+  if (Object.keys(levels).length === 0 || lift.then >= lift.now * LIFT || reached.then < reached.now * LIFT) return false;
+  if (daedalus.favorNeeded - daedalus.favor - daedalus.favorGain < FAVOR_LEFT) return false;
+  return daedalus.joined || (installed >= required && level >= DETOUR_LEVEL);
+};
+
 export const PENDING_GAIN = Math.log(1.05); // hacking multiplier an augmentation has to add to be waited for
 const MONEY_REACH = 6; // times the money the augmentations that have their reputation may cost to be waited for
 const REP_REACH = 250e3; // reputation still missing that is worth the wait (under an hour of infiltration)

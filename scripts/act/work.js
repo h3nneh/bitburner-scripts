@@ -3,7 +3,7 @@ import { NFG } from '../lib/augs.js';
 import { statusFile, statusText } from '../lib/status.js';
 import { idleTask, sameTask } from '../lib/sleeves.js';
 import { nextTier } from '../lib/infil.js';
-import { chooseByWorth, chooseFaction, missingRep, nextRep, trainingTask, worthWorking } from '../lib/work.js';
+import { chooseByWorth, chooseFaction, missingRep, nextRep, trainingTask, worthWorking, detourFaction } from '../lib/work.js';
 import { guarded } from '../lib/guard.js';
 
 const WORK_TYPES = ['hacking', 'field', 'security'];
@@ -21,6 +21,8 @@ const MISSING_FILE = 'data/missing.txt'; // missing reputation per faction, for 
 const INSTALL_FILE = 'data/install.txt'; // 'collect' while the number of augmentations counts, from act/augs.js
 const INFIL_FILE = 'data/infil.txt'; // faction that gets the reputation of the infiltrations (infil.js)
 const WORTH_FILE = 'data/worth.txt'; // { augmentation: worth }, from act/augs.js
+const DETOUR_FILE = 'data/detour.txt'; // { faction: reputation } the infiltrations pay first, from act/augs.js
+const GANG_FILE = 'data/gang.txt'; // the gang's faction (the infiltrations cannot pay into it), for act/augs.js
 const INFIL_SCRIPT = 'infil.js';
 const FOCUS = false;
 
@@ -98,7 +100,9 @@ export const main = guarded('act/work.js', async (ns) => {
   const taken = working ? choice.name : undefined;
   const others = factions.filter((f) => f.name !== taken && chooseFaction([f], excluded) !== null).toSorted((a, b) => need(a) - need(b));
   ns.write(REP_FILE, JSON.stringify(others.map((f) => f.name)), 'w');
-  ns.write(INFIL_FILE, (collect ? chooseFaction(factions, excluded, true) : chooseByWorth(factions, excluded))?.name ?? '', 'w');
+  const detour = detourFaction(JSON.parse(ns.read(DETOUR_FILE) || '{}'), factions.filter((f) => !excluded.includes(f.name)));
+  ns.write(GANG_FILE, excluded[0] ?? '', 'w');
+  ns.write(INFIL_FILE, detour ?? (collect ? chooseFaction(factions, excluded, true) : chooseByWorth(factions, excluded))?.name ?? '', 'w');
   ns.write(MISSING_FILE, JSON.stringify(factions.filter((f) => !excluded.includes(f.name)).map((f) => ({ name: f.name, missing: missingRep(f) }))), 'w');
   const rows = [['player', label], ['karma', Math.round(ns.heart.break())], ...factions.filter((f) => missingRep(f) > 0).toSorted((a, b) => missingRep(a) - missingRep(b)).map((f) => [f.name, `${Math.round(f.rep)} rep, ${Math.round(missingRep(f))} missing`])];
   ns.write(statusFile('work'), statusText(rows, Date.now()), 'w');
