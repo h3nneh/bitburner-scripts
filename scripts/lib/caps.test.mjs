@@ -48,7 +48,8 @@ test('byHand: without the Singularity API, or in a rehearsal, the suite plays th
   assert.equal(byHand({ singularity: false }, ''), true);
   assert.equal(byHand({ singularity: true }, '1'), true); // data/hands.txt set: a rehearsal
   assert.equal(byHand({}, ''), false); // nothing known yet
-  assert.deepEqual(played({ singularity: true, gang: true }, '1'), { singularity: false, gang: true, hands: true });
-  assert.deepEqual(played({ singularity: true, gang: true }, ''), { singularity: true, gang: true, hands: false });
-  assert.deepEqual(played({ singularity: false, gang: false }, ''), { singularity: false, gang: false, hands: true });
+  assert.deepEqual(played({ singularity: true, gang: true }, '1'), { singularity: false, gang: true, hands: true, handEnd: true });
+  assert.deepEqual(played({ singularity: true, gang: true }, ''), { singularity: true, gang: true, hands: false, handEnd: false });
+  assert.deepEqual(played({ singularity: false, gang: false }, ''), { singularity: false, gang: false, hands: true, handEnd: true });
+  assert.deepEqual(played({ singularity: true }, 'end'), { singularity: true, hands: false, handEnd: true }); // only the BitNode's end is rehearsed
 });

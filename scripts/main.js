@@ -38,11 +38,13 @@ const ACTIONS = [
   'act/augs.js',
   'hand/turn.js',
   'act/destroy.js',
+  'hand/destroy.js',
 ];
 // What a script cannot run without (see lib/caps.js); scripts not listed run everywhere.
 const SINGULARITY = ['singularity'];
 const HAND_TURN = 'hand/turn.js'; // does through the game's page what the Singularity actions do; runs only without them
-const DESTROY = 'act/destroy.js'; // has no page-based stand-in yet: a rehearsal by hand keeps it
+const HAND_END = 'hand/destroy.js'; // finishes the BitNode through the page
+const DESTROY = 'act/destroy.js';
 const NEEDS = {
   'bladeburner.js': ['bladeburner'],
   'corp.js': ['corporation'],
@@ -80,7 +82,9 @@ const RESTART_FILE = 'data/restart.txt'; // JSON list of scripts to restart afte
 // 'needs SF4' and the like when the BitNode does not offer what the script uses, otherwise null.
 const blocked = (script, caps) => {
   if (script === HAND_TURN) return caps.hands ? null : 'not needed';
-  const need = lacking(NEEDS[script] ?? [], script === DESTROY ? { ...caps, singularity: caps.api } : caps);
+  if (script === HAND_END) return caps.handEnd ? null : 'not needed';
+  if (script === DESTROY && caps.handEnd) return `left to ${HAND_END}`;
+  const need = lacking(NEEDS[script] ?? [], caps);
   return need.length > 0 ? `needs ${need.join(', ')}` : null;
 };
 
@@ -166,7 +170,7 @@ export async function main(ns) {
   const reset = ns.getResetInfo();
   if (freshNode(reset)) ns.write(CHARGE_FILE, '[]', 'w'); // the fragments of the last BitNode are gone
   const real = capabilities(reset);
-  const caps = { ...played(real, ns.read(HANDS_FILE)), api: real.singularity }; // api: the Singularity API is there, played or not
+  const caps = played(real, ns.read(HANDS_FILE));
   ns.write(CAPS_FILE, JSON.stringify(caps), 'w');
   // A corporation that cannot pay back within the BitNode only costs RAM and holds back cash (lib/corp.js).
   const corp = corpVerdict({ node: reset.currentNode, runs: JSON.parse(ns.read(RUNS_FILE) || '[]') });

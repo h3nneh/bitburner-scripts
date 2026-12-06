@@ -28,10 +28,13 @@ export const capabilities = (reset) =>
 // The Source-Files behind the capabilities in `needs` that are not there, e.g. ['SF4'].
 export const lacking = (needs, caps) => needs.filter((name) => !caps[name]).map((name) => `SF${RULES[name][0][0]}`);
 
-export const HANDS_FILE = 'data/hands.txt'; // not empty: a rehearsal of playing without the Singularity API
+export const HANDS_FILE = 'data/hands.txt'; // not empty: a rehearsal of playing without the Singularity API ('end': only the BitNode's end)
+const END_ONLY = 'end';
 // caps: capabilities(); rehearsal: the text of HANDS_FILE. True when the suite plays through the page.
-export const byHand = (caps, rehearsal) => caps.singularity === false || rehearsal !== '';
-// The capabilities the suite plays with: a rehearsal leaves the Singularity API unused; `hands` says
-// that the page-based actions take over.
-export const played = (caps, rehearsal) => ({ ...caps, singularity: caps.singularity && rehearsal === '', hands: byHand(caps, rehearsal) });
-
+export const byHand = (caps, rehearsal) => caps.singularity === false || (rehearsal !== '' && rehearsal !== END_ONLY);
+// The capabilities the suite plays with: a rehearsal leaves the Singularity API unused. `hands`: the
+// page-based actions take over; `handEnd`: the BitNode is finished through the page.
+export const played = (caps, rehearsal) => {
+  const hands = byHand(caps, rehearsal);
+  return { ...caps, singularity: caps.singularity && !hands, hands, handEnd: hands || rehearsal === END_ONLY };
+};

@@ -81,10 +81,10 @@ const TYPED_MS = 1000; // game time between two looks at the terminal
 const TYPED_LOOKS = 600; // ten game minutes, e.g. for a back door
 // Types one line into the terminal and waits in game time until `finished(lines it printed)`; false
 // when the terminal did not follow.
-export const typed = async (ns, line, finished = (lines) => lines.length > 0) => {
+export const typed = async (ns, line, finished = (lines) => lines.length > 0, looks = TYPED_LOOKS) => {
   menuItem(page(), 'Terminal')?.click();
   if ((await until(() => fill(page(), line))) === null || (await until(() => submit(page(), line))) === null) return false;
-  for (let i = 0; i < TYPED_LOOKS; i += 1) {
+  for (let i = 0; i < looks; i += 1) {
     if (finished(linesAfter(page(), line) ?? [])) return true;
     await ns.sleep(TYPED_MS);
   }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buttonWith, enter, fill, lastLines, wayOut, linesAfter, menuItem, propsOf, shown, submit } from './ui.js';
+import { buttonWith, enter, fill, lastLines, portal, wayOut, linesAfter, menuItem, propsOf, shown, submit } from './ui.js';
 
 const element = (text, more = {}) => ({ textContent: text, ...more });
 const fakePage = (found) => ({ querySelectorAll: (query) => found[query] ?? [], getElementById: (id) => found[`#${id}`] ?? null });
@@ -75,4 +75,14 @@ test('wayOut is the button that leaves a page without a side bar: a finished or 
   assert.equal(wayOut(fakePage({ button: buttons('Start', 'Cancel') })).textContent, 'Cancel');
   assert.equal(wayOut(fakePage({ button: buttons('Stop Faction work', 'Do something else simultaneously') })).textContent, 'Do something else simultaneously');
   assert.equal(wayOut(fakePage({ button: buttons('Focus') })), undefined);
+});
+
+test('portal finds a BitNode on the BitVerse page, drawn as art or as a plain button', () => {
+  const art = (label) => ({ textContent: 'O', getAttribute: (name) => (name === 'aria-label' ? label : null) });
+  const plain = (text) => ({ textContent: text, getAttribute: () => null });
+  const doc = fakePage({ button: [art('BitNode-1: Source Genesis'), art('BitNode-12: The Recursion'), plain('BitNode-4: The Singularity')] });
+  assert.equal(portal(doc, 12).getAttribute('aria-label'), 'BitNode-12: The Recursion');
+  assert.equal(portal(doc, 1).getAttribute('aria-label'), 'BitNode-1: Source Genesis'); // not BitNode-12
+  assert.equal(portal(doc, 4).textContent, 'BitNode-4: The Singularity');
+  assert.equal(portal(doc, 9), undefined);
 });

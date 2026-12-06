@@ -75,6 +75,9 @@ export const enter = (doc, command) => {
   return false;
 };
 
+// A BitNode on the BitVerse page: its spot in the picture (labelled) or, with the picture switched off, its button.
+export const portal = (doc, n) => [...doc.querySelectorAll('button')].find((button) => (button.getAttribute?.('aria-label') ?? clean(button)).startsWith(`BitNode-${n}:`));
+
 const WAYS_OUT = ['Sell for', 'Cancel Infiltration', 'Do something else simultaneously', 'Cancel'];
 // The button that leaves a page without a side bar (a won or stuck infiltration, focused work), or
 // undefined when the side bar is there or nothing leads out.
