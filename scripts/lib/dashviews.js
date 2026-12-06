@@ -2,7 +2,7 @@
 // Every module has a rule (label, value, rows) -> item | null (hide the row) | undefined (not mine).
 // Rows that no rule knows, or that do not look as expected, fall back to the generic item, so new
 // rows and new modules always show up.
-import { amount, brief, briefAug, fraction, short, tidy, tone } from './dash.js';
+import { amount, brief, fraction, short, tidy, tone } from './dash.js';
 import { generic, group, meter, note, slice, stat } from './dashblocks.js';
 
 const STATS_PER_ROW = 4;
@@ -199,27 +199,11 @@ const specs = (label, value) => {
   return undefined;
 };
 
-const BUY = /^buy (\S+)(?: · (.+))?$/;
-const NEEDS = /^needs (\S+)(?: · (.+))?$/;
-const REP_LEFT = /^rep (\S+) of (\S+)(?: · (.+))?$/;
-const COSTS = /^(\S+) of (\S+)$/;
-const joined = (...parts) => parts.filter((part) => part !== undefined && part !== '').join(' · ');
-// 'hacking +30 %, stats +6 %' -> '+30% hack': what counts most, short enough for the end of a row.
-const gainOf = (said) => {
-  const [hack, stats] = [/hacking \+(\d+) %/, /stats \+(\d+) %/].map((pattern) => text(said).match(pattern));
-  return hack !== null ? `+${hack[1]}% hack` : stats !== null ? `+${stats[1]}% stats` : '';
-};
-// The purchase plan: what the next install buys (good), what waits for money (warning) or reputation (a bar).
-const planning = (label, value) => {
+// The multipliers: what the next install changes stands out ('x8.59 → x12.5'), the rest stays plain.
+const multiplying = (label, value) => {
   const said = text(value);
-  const [buy, needs, rep, costs] = [BUY, NEEDS, REP_LEFT, COSTS].map((pattern) => said.match(pattern));
-  if (label === 'next install') return note(said, { label, tone: 'info' });
-  if (label === 'costs' && costs !== null) return meter('money', (amount(costs[1]) ?? 0) / Math.max(1, amount(costs[2]) ?? 0), said);
-  if (said === 'bought') return note(said, { label: briefAug(label), tone: 'good' });
-  if (buy !== null) return note(joined(gainOf(buy[2]), buy[1]), { label: briefAug(label), tone: 'good' });
-  if (needs !== null) return note(joined(gainOf(needs[2]), `needs ${needs[1]}`), { label: briefAug(label), tone: 'warn' });
-  if (rep !== null) return meter(briefAug(label), (amount(rep[1]) ?? 0) / Math.max(1, amount(rep[2]) ?? 0), gainOf(rep[3]) || `${short((amount(rep[2]) ?? 0) - (amount(rep[1]) ?? 0))} left`); // the bar shows the reputation, the tip the figures
-  return undefined;
+  if (label === 'next install') return note(said, { label, tone: said.startsWith('nothing') ? undefined : 'info' });
+  return note(said, said.includes('→') ? { label, tone: 'good' } : { label });
 };
 
 // first: the rows that lead the tile, in this order; the others keep the order of the module.
@@ -228,7 +212,7 @@ const VIEWS = {
   work: { rule: working },
   company: { rule: jobs },
   augs: { rule: augmenting, first: ['installed', 'queued', 'affordable now'] },
-  plan: { rule: planning, first: ['next install', 'costs'] },
+  mults: { rule: multiplying, first: ['next install'] },
   graft: { rule: grafts },
   sleeves: { rule: sleeves },
   gang: { rule: ganging, first: ['respect', 'money/s', 'wanted penalty', 'territory'] },
