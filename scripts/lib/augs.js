@@ -100,3 +100,7 @@ export const gameClock = ({ state, reset, now, speed, maxGapMs = MAX_GAP_MS }) =
 // An install throws away a graft in progress, so it waits for it; the red pill ends the BitNode and
 // is worth more than any graft.
 export const waitsForGraft = ({ names, grafting }) => grafting && !names.includes(RED_PILL);
+
+// Stock positions are lost on install. running: the stock daemon runs; flag: its answer to a request
+// to sell ('done'); value: what it says its open positions are worth ('0': nothing to sell).
+export const stocksClear = ({ running, flag, value }) => !running || flag === 'done' || value === '0';

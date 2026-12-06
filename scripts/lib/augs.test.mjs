@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HARMONIZER, NFG, RED_PILL, available, gameClock, installState, waitsForGraft, planPurchases, priceStep, shouldInstall, worth } from './augs.js';
+import { HARMONIZER, NFG, RED_PILL, available, gameClock, installState, waitsForGraft, planPurchases, priceStep, shouldInstall, stocksClear, worth } from './augs.js';
 
 const offer = (name, price, over = {}) => ({ name, faction: 'F', price, repReq: 10, rep: 100, prereqs: [], ...over });
 
@@ -124,4 +124,12 @@ test('available holds back the other Shadows of Anarchy augmentations until the 
   assert.deepEqual(available(offers, [HARMONIZER]).map((o) => o.name), ['SoA - Might of Ares', 'Other']);
   // Still held back while the reputation for the harmonizer is missing: it comes with the next runs.
   assert.deepEqual(available([offer('SoA - Might of Ares'), offer(HARMONIZER, 10)], []).map((o) => o.name), []);
+});
+
+test('stocksClear: an install needs no sale when the stock daemon is off, has sold or holds nothing', () => {
+  assert.equal(stocksClear({ running: false, flag: '', value: '5' }), true);
+  assert.equal(stocksClear({ running: true, flag: 'done', value: '5' }), true);
+  assert.equal(stocksClear({ running: true, flag: '', value: '0' }), true);
+  assert.equal(stocksClear({ running: true, flag: 'sell', value: '120' }), false);
+  assert.equal(stocksClear({ running: true, flag: '', value: '' }), false);
 });

@@ -1,11 +1,12 @@
 // One-shot: buys augmentations when a worthwhile batch is affordable and then installs them.
-import { NFG, available, gameClock, installState, waitsForGraft, planPurchases, priceStep, shouldInstall, worth } from '../lib/augs.js';
+import { NFG, available, gameClock, installState, waitsForGraft, planPurchases, priceStep, shouldInstall, stocksClear, worth } from '../lib/augs.js';
 import { statusFile, statusText } from '../lib/status.js';
 import { guarded } from '../lib/guard.js';
 
 const RESTART = 'main.js';
 const STOCKS = 'stocks.js';
 const FLAG = 'data/liquidate.txt'; // 'sell' asks the stock daemon to sell everything, it answers 'done'
+const VALUE_FILE = 'data/stocks-value.txt'; // value of the open stock positions, from stocks.js
 const SPEED_FILE = 'speed.txt';
 const CLOCK_FILE = 'data/clock.txt'; // state of the game clock, see gameClock
 const INSTALL_FILE = 'data/install.txt'; // 'pending' | 'hold' | '', read by act/graft.js
@@ -16,7 +17,7 @@ const AUGS_NEEDED = 30; // Daedalus' requirement where the BitNode multipliers c
 
 // Stock positions are lost on install: true once the stock daemon has sold everything.
 const stocksSold = (ns) => {
-  if (!ns.isRunning(STOCKS, 'home') || ns.read(FLAG) === 'done') return true;
+  if (stocksClear({ running: ns.isRunning(STOCKS, 'home'), flag: ns.read(FLAG), value: ns.read(VALUE_FILE) })) return true;
   ns.write(FLAG, 'sell', 'w');
   return false;
 };

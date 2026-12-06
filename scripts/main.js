@@ -16,7 +16,7 @@ const DAEMONS = [
   ['stocks.js', 512],
   ['bladeburner.js', 512],
   ['corp.js', 2048],
-  ['go.js', 512],
+  ['go.js', 64],
   ['infil.js', 64],
 ];
 const ACTIONS = [

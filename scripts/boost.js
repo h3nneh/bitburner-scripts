@@ -1,6 +1,6 @@
 // Time compression (exploit): script timers and the game engine run `factor` times faster.
 // Start: `run boost.js [factor]`. Writes the factor to speed.txt for the other scripts.
-import { BOOST_KEY as KEY, aged, chunks, extraMs } from './lib/boost.js';
+import { BOOST_KEY as KEY, RETIRED_KEYS, aged, chunks, extraMs } from './lib/boost.js';
 import { guarded } from './lib/guard.js';
 
 const SPEED_FILE = 'speed.txt';
@@ -12,6 +12,8 @@ const STATUS_MS = 30000;
 const DIALOGS = ['You slowly drift to sleep', 'Source-File ', 'You do not have enough money.']; // after an install, a destroyed BitNode, a casino bet that came too late
 
 const MARKET = 'lastChangeTimestamp'; // field of the market state of the infiltrations
+const EXCHANGE = 'storedCycles'; // field of the stock market
+const TICKED = 'lastUpdate'; // real time of its last tick
 
 // The game's own modules that mention `word`, loaded.
 const modulesWith = (g, word) => {
@@ -21,18 +23,27 @@ const modulesWith = (g, word) => {
 };
 
 const findEngine = (g) => modulesWith(g, 'updateGame').flatMap((exported) => Object.values(exported)).find((value) => typeof value?.updateGame === 'function');
+// The modules that export the stock market. Its object is replaced at every install, so the exports
+// are read again each time.
+const findExchanges = (g) => modulesWith(g, EXCHANGE).filter((exported) => stockMarkets(exported).length > 0);
+const stockMarkets = (exported) => Object.values(exported).filter((value) => value !== null && typeof value === 'object' && EXCHANGE in value && TICKED in value);
 const findMarkets = (g) => modulesWith(g, MARKET).flatMap((exported) => Object.values(exported)).filter((value) => typeof value?.[MARKET] === 'number' && 'floors' in value);
 
-// The market of the infiltrations and the start of a running one are measured against the real clock:
+// The market of the infiltrations, the start of a running one and the stock market are measured against the real clock:
 // they move back by the game time that was added. This has to change the game's own objects.
 const age = (state, extra) => {
   state.markets.forEach((market) => { market[MARKET] = aged(market[MARKET], extra); });
   if (state.running) state.running.gameStartTimestamp = aged(state.running.gameStartTimestamp, extra);
+  // The stock market ticks at most once per four seconds of the real clock, whatever cycles it is given.
+  state.exchanges.flatMap(stockMarkets).forEach((market) => { market[TICKED] = aged(market[TICKED], extra); });
 };
 
 // Installs the patches once per page load; later starts only change the factor.
 const install = (g) => {
-  const state = { factor: 1, timeout: g.setTimeout, last: Date.now(), owed: 0, engine: findEngine(g), markets: [...new Set(findMarkets(g))], running: null };
+  // An earlier version of this patch on the same page is switched off: its timers stay, at factor 1.
+  const retired = RETIRED_KEYS.map((key) => g[key]).filter((old) => old !== undefined);
+  retired.forEach((old) => { old.factor = 1; });
+  const state = { factor: 1, timeout: retired[0]?.timeout ?? g.setTimeout, last: Date.now(), owed: 0, engine: findEngine(g), markets: [...new Set(findMarkets(g))], exchanges: findExchanges(g), running: null };
   g.setTimeout = (fn, ms, ...rest) => state.timeout.call(g, fn, (ms ?? 0) / state.factor, ...rest);
   g.setInterval(() => {
     const now = Date.now();
