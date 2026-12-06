@@ -2,7 +2,7 @@
 // BitNode, the steps to its end, the key figures and the finished runs; below a strip with one dot per
 // script and one tile per module (status files), drawn as bars and figures instead of text.
 // Start: `run dash.js`.
-import { cards, coverBox, covers, fraction, record, short, tailBox } from './lib/dash.js';
+import { cards, coverBox, covers, fraction, overviewStyle, rate, record, short, sinceInstall, tailBox } from './lib/dash.js';
 import { tracked, want } from './lib/dashblocks.js';
 import { GAP, ROW, TILE_INNER, columnsOf, el } from './lib/dashdraw.js';
 import { HERO, hero, strip } from './lib/dashhead.js';
@@ -38,6 +38,11 @@ const ABOVE = ['main', 'runs', 'boost']; // modules that the top area shows inst
 const DAEMON = 'w0r1d_d43m0n';
 const DAEDALUS = 'Daedalus';
 const RED_PILL = 'The Red Pill';
+const OVERVIEW_WIDTH = 340; // of the game's overview panel while the dashboard covers the page
+const JOIN_LEVEL = 2500; // hacking level Daedalus asks for
+const PACE_SAMPLES = 60; // newest samples from which the pace towards a goal is measured
+const PACE_MIN = 10; // samples since the last install below which the pace is not known yet
+const REP = /^(\d+) rep, (\d+) missing$/;
 
 const speedOf = (ns) => Math.max(1, Number(ns.read(SPEED_FILE)) || 1);
 
@@ -57,7 +62,13 @@ const nodeLabel = (reset) => {
 // The RAM row of the specs card ('1.5/32 TB') or null, see lib/specs.js.
 const ramOf = (all) => all.find((card) => card.name === 'specs')?.rows.find(([label]) => label === RAM_ROW)?.[1] ?? null;
 
-// The samples of this refresh for the sparklines of the top area.
+// [reputation, missing] of Daedalus from the work card, or null.
+const daedalusRep = (all) => {
+  const found = String(all.find((card) => card.name === 'work')?.rows.find(([label]) => label === DAEDALUS)?.[1] ?? '').match(REP);
+  return found === null ? null : [Number(found[1]), Number(found[2])];
+};
+
+// The samples of this refresh for the sparklines of the top area (and the pace towards the goals).
 const samples = (ns, all) => {
   const player = ns.getPlayer();
   return [
@@ -65,7 +76,20 @@ const samples = (ns, all) => {
     ['top/income', Math.log10(Math.max(1, ns.getTotalScriptIncome()[0]))],
     ['top/hacking', player.skills.hacking],
     ['top/ram', fraction(ramOf(all) ?? '') ?? 0],
+    ...(daedalusRep(all) === null ? [] : [['top/daedalus', daedalusRep(all)[0]]]),
   ];
+};
+
+// Game minutes until Daedalus' hacking level and the reputation for the red pill at the pace of the
+// newest samples (one sample per refresh, which lasts REFRESH_MS of real time). The level is
+// extrapolated straight: Stanek's Gift raises the multiplier while the experience grows ever slower.
+const etas = (ns, all, lines) => {
+  const perSample = (REFRESH_MS * speedOf(ns)) / 60000;
+  const climb = rate((lines['top/hacking'] ?? []).slice(-PACE_SAMPLES), PACE_MIN);
+  const repGain = rate((lines['top/daedalus'] ?? []).slice(-PACE_SAMPLES), PACE_MIN);
+  const missing = daedalusRep(all)?.[1];
+  const toLevel = Math.max(0, JOIN_LEVEL - ns.getPlayer().skills.hacking);
+  return { join: climb === null ? null : (toLevel / climb) * perSample, pill: repGain === null || missing === undefined ? null : (missing / repGain) * perSample };
 };
 
 const figures = (ns, lines, all) => [
@@ -77,10 +101,11 @@ const figures = (ns, lines, all) => [
 ];
 
 // The way out of the BitNode, see path() in lib/dashtop.js.
-const steps = (ns, all, marks) => {
+const steps = (ns, all, marks, lines) => {
   const player = ns.getPlayer();
   const owned = ns.getResetInfo().ownedAugs;
   return path({
+    etas: etas(ns, all, lines),
     pill: owned.has(RED_PILL),
     joined: player.factions.includes(DAEDALUS),
     level: player.skills.hacking,
@@ -102,8 +127,8 @@ const topOf = (ns, all, lines) => {
     speed: speedOf(ns),
     minutes,
     real: (Date.now() - reset.lastNodeReset) / 60000,
-    install: json(ns, CLOCK_FILE)?.minutes ?? null,
-    steps: steps(ns, all, marks),
+    install: sinceInstall(json(ns, CLOCK_FILE), reset.lastAugReset),
+    steps: steps(ns, all, marks, lines),
     figures: figures(ns, lines, all),
     race: race({ runs: json(ns, RUNS_FILE), now: { label: nodeLabel(reset), hours: minutes / 60, marks }, limit: LANES }),
   };
@@ -139,14 +164,14 @@ const page = () => globalThis['doc' + 'ument'];
 // The game's overview panel (found through the spare row it offers to scripts), or null while it is not shown.
 const overview = () => page().getElementById(OVERVIEW_ROW)?.closest('.react-draggable') ?? null;
 
-// While the dashboard covers the page, the overview panel gets the height of the window, so that
-// nothing of the page shows below it. A fixed style rule: measuring the panel would chase the
-// animation with which the game changes its height. The panel belongs to the game.
+// While the dashboard covers the page, the overview panel gets the height of the window (so that
+// nothing of the page shows below it), its content on top and one width (so that the dashboard does
+// not change size with the panel's longest line). Fixed style rules: measuring the panel would chase
+// the animation with which the game changes its height. The panel belongs to the game.
 const fit = (cover) => {
   const panel = overview();
   if (panel === null) return 0;
-  const wanted = cover ? '100vh' : '';
-  if (panel.style.minHeight !== wanted) panel.style.minHeight = wanted;
+  Object.entries(overviewStyle(cover, OVERVIEW_WIDTH)).filter(([key, value]) => panel.style[key] !== value).forEach(([key, value]) => { panel.style[key] = value; });
   return panel.getBoundingClientRect().width;
 };
 

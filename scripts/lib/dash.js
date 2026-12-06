@@ -80,8 +80,9 @@ export const tailBox = ([width, height], margin, [minWidth, minHeight]) => ({
 });
 
 // Whether the dashboard should hide the page of the game: the infiltration bot changes it several
-// times a second. list: the cards of all modules.
-export const covers = (list) => list.some((card) => card.name === 'infil' && !card.stale && card.rows.some(([label, value]) => label === 'target' && value !== 'none'));
+// times a second. Also between two targets (after an install, a hospital stay), so that the dashboard
+// does not jump to the small layout and back. list: the cards of all modules.
+export const covers = (list) => list.some((card) => card.name === 'infil' && !card.stale && card.rows.some(([label]) => label === 'target'));
 
 // The dashboard over the whole game window, beside the overview panel (which stays on top of the page).
 export const coverBox = ([width, height], overviewWidth, [minWidth, minHeight]) => ({ x: 0, y: 0, width: Math.max(minWidth, width - overviewWidth), height: Math.max(minHeight, height) });
@@ -99,4 +100,40 @@ export const trend = (values, width, height) => {
   const span = Math.max(...values) - low;
   const y = (value) => (span === 0 ? height / 2 : height - ((value - low) / span) * height);
   return values.map((value, index) => `${Math.round((index / (values.length - 1)) * width * 10) / 10},${Math.round(y(value) * 10) / 10}`).join(' ');
+};
+
+// Long words of faction and company names that cut the labels short.
+const BRIEF = [
+  [/^Church of the Machine God$/, 'Machine God'],
+  [/ International$/, ' Intl'],
+  [/ Incorporated$/, ' Inc'],
+  [/ Technologies$/, ' Tech'],
+  [/ & Associates$/, ' & A.'],
+  [/ Cybersystems$/, ' Cyber'],
+  [/ Securities$/, ' Sec.'],
+  [/ Industries$/, ' Ind.'],
+];
+
+// A faction or company name short enough for a label: 'KuaiGong International' -> 'KuaiGong Intl'.
+export const brief = (name) => BRIEF.reduce((text, [pattern, short]) => text.replace(pattern, short), String(name ?? ''));
+
+// Style of the game's overview panel: while the dashboard covers the page the panel is as tall as the
+// window with its content on top (the game puts it at the bottom) and keeps one width, so that the
+// dashboard beside it does not change size whenever a line in the panel gets longer or shorter.
+export const overviewStyle = (cover, width) => (cover ? { minHeight: '100vh', justifyContent: 'flex-start', width: `${width}px` } : { minHeight: '', justifyContent: '', width: '' });
+
+// Game minutes since the last install from act/augs.js's clock, 0 while that clock still counts the
+// install before (it is written once per cycle), null without it.
+export const sinceInstall = (clock, lastAugReset) => {
+  if (typeof clock?.minutes !== 'number') return null;
+  return clock.reset === lastAugReset ? clock.minutes : 0;
+};
+
+// Growth per sample of a series since its last drop (an install resets it); null without growth or
+// with fewer than `minimum` samples since that drop.
+export const rate = (values, minimum = 2) => {
+  const start = values.findLastIndex((value, index) => index > 0 && value < values[index - 1]);
+  const rising = values.slice(Math.max(0, start));
+  const growth = rising.length < Math.max(2, minimum) ? 0 : (rising.at(-1) - rising[0]) / (rising.length - 1);
+  return growth > 0 ? growth : null;
 };

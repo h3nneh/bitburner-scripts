@@ -56,6 +56,6 @@ test('strip shows one dot per script and spells out only the troubles', () => {
   const dots = [{ label: 'manager', text: 'running', tone: 'good', daemon: true }, { label: 'augs', text: 'ok', tone: 'good', daemon: false }, { label: 'stocks', text: 'no RAM', tone: 'bad', daemon: true }];
   const made = strip(theme, dots, [{ text: 'stocks no RAM', tone: 'bad' }]);
   assert.deepEqual(titled(made).map((part) => [part.props.title, part.props.style.background]), [['manager: running', 'OK'], ['augs: ok', 'OK'], ['stocks: no RAM', 'E']]);
-  assert.deepEqual(texts(made), ['2/3', 'stocks no RAM']);
-  assert.deepEqual(texts(strip(theme, dots.slice(0, 2), [])), ['2/2']);
+  assert.deepEqual(texts(made), ['2/3 scripts ok', 'stocks no RAM']);
+  assert.deepEqual(texts(strip(theme, dots.slice(0, 2), [])), ['2/2 scripts ok']);
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { amount, cards, coverBox, covers, fraction, record, sample, short, span, tailBox, tidy, tone, trend } from './dash.js';
+import { amount, brief, cards, coverBox, covers, fraction, overviewStyle, rate, record, sample, short, sinceInstall, span, tailBox, tidy, tone, trend } from './dash.js';
 
 test('cards orders known modules first, marks stale ones and skips broken files', () => {
   const files = {
@@ -102,10 +102,11 @@ test('sample keeps the newest values and trend draws them as a polyline', () => 
   assert.equal(trend([3], 20, 10), '');
 });
 
-test('covers hides the page of the game only while the infiltration bot is at work', () => {
+test('covers hides the page of the game while the infiltration bot runs, also between two targets', () => {
   const card = (rows, stale = false) => ({ name: 'infil', stale, rows });
   assert.equal(covers([card([['target', 'ECorp, 37 floors']])]), true);
-  assert.equal(covers([card([['target', 'none']])]), false);
+  assert.equal(covers([card([['target', 'none']])]), true); // after an install or a hospital stay: no jump to the small layout
+  assert.equal(covers([card([['state', 'needs SF4']])]), false);
   assert.equal(covers([card([['target', 'ECorp, 37 floors']], true)]), false);
   assert.equal(covers([{ name: 'hack', stale: false, rows: [['target', 'n00dles']] }]), false);
 });
@@ -113,4 +114,37 @@ test('covers hides the page of the game only while the infiltration bot is at wo
 test('coverBox fills the game window beside the overview panel', () => {
   assert.deepEqual(coverBox([2560, 1297], 218, [600, 400]), { x: 0, y: 0, width: 2342, height: 1297 });
   assert.deepEqual(coverBox([700, 300], 218, [600, 400]), { x: 0, y: 0, width: 600, height: 400 });
+});
+
+test('brief shortens long faction and company names so that they fit a label', () => {
+  assert.equal(brief('KuaiGong International'), 'KuaiGong Intl');
+  assert.equal(brief('OmniTek Incorporated'), 'OmniTek Inc');
+  assert.equal(brief('Fulcrum Technologies'), 'Fulcrum Tech');
+  assert.equal(brief('Bachman & Associates'), 'Bachman & A.');
+  assert.equal(brief('Church of the Machine God'), 'Machine God');
+  assert.equal(brief('Omnia Cybersystems'), 'Omnia Cyber');
+  assert.equal(brief('SysCore Securities'), 'SysCore Sec.');
+  assert.equal(brief('Blade Industries'), 'Blade Ind.');
+  assert.equal(brief('NWO'), 'NWO');
+  assert.equal(brief(undefined), '');
+});
+
+test('overviewStyle keeps the overview panel calm while the dashboard covers the page', () => {
+  assert.deepEqual(overviewStyle(true, 340), { minHeight: '100vh', justifyContent: 'flex-start', width: '340px' });
+  assert.deepEqual(overviewStyle(false, 340), { minHeight: '', justifyContent: '', width: '' });
+});
+
+test('sinceInstall trusts the install clock only when it belongs to the last install', () => {
+  assert.equal(sinceInstall({ reset: 5, minutes: 42 }, 5), 42);
+  assert.equal(sinceInstall({ reset: 4, minutes: 120 }, 5), 0);
+  assert.equal(sinceInstall(null, 5), null);
+});
+
+test('rate is the growth per sample since the last drop of a series, once enough samples tell', () => {
+  assert.equal(rate([5, 10, 20, 30]), 25 / 3);
+  assert.equal(rate([50, 60, 2, 4, 8]), 3);
+  assert.equal(rate([7]), null);
+  assert.equal(rate([9, 3]), null);
+  assert.equal(rate([50, 60, 2, 4, 8], 4), null); // right after an install the pace is not known yet
+  assert.equal(rate([2, 4, 8, 10], 4), 8 / 3);
 });

@@ -2,7 +2,7 @@
 // Every module has a rule (label, value, rows) -> item | null (hide the row) | undefined (not mine).
 // Rows that no rule knows, or that do not look as expected, fall back to the generic item, so new
 // rows and new modules always show up.
-import { amount, fraction, short, tidy, tone } from './dash.js';
+import { amount, brief, fraction, short, tidy, tone } from './dash.js';
 import { generic, group, meter, note, slice, stat } from './dashblocks.js';
 
 const STATS_PER_ROW = 4;
@@ -19,7 +19,7 @@ const hacking = (label, value) => {
   if (label === 'threads' && part !== null) return meter(label, part, inPercent(part));
   if (label === 'rooted' && part !== null) return meter(label, part, text(value));
   if (label === 'waves') return note(tidy(value), { label });
-  if (target !== null) return meter(label, Number(target[1]) / 100, short(Number(target[3])), { tone: Number(target[2]) > 0 ? 'warn' : 'good' });
+  if (target !== null) return meter(label, Number(target[1]) / 100, `${short(Number(target[3]))} thr`, { tone: Number(target[2]) > 0 ? 'warn' : 'good' });
   return undefined;
 };
 
@@ -28,19 +28,28 @@ const working = (label, value, rows) => {
   const rep = text(value).match(REP);
   if (label === 'player') return note(text(value).replace(/^faction work for /, ''), { label: 'now', tone: 'info' });
   if (label === 'karma' && typeof value === 'number') return note(short(value), { label });
-  if (rep !== null) return meter(label, Number(rep[1]) / (Number(rep[1]) + Number(rep[2])), `-${short(Number(rep[2]))}`, { active: text(pick(rows, 'player')).endsWith(` ${label}`) });
+  if (rep !== null) return meter(brief(label), Number(rep[1]) / (Number(rep[1]) + Number(rep[2])), `${short(Number(rep[2]))} left`, { active: text(pick(rows, 'player')).endsWith(` ${label}`) });
   return undefined;
 };
 
 const JOB = /^(\d+)k of (\d+)k rep$/;
-const jobs = (label, value) => {
+const idleJobs = (rows) => rows.filter(([, value]) => text(value).match(JOB)?.[1] === '0').map(([name]) => name);
+// One bar per job with reputation; the jobs not started share one line.
+const jobs = (label, value, rows) => {
   const job = text(value).match(JOB);
-  return job === null ? undefined : meter(label, Number(job[1]) / Number(job[2]), `${job[1]}k`);
+  if (job === null) return undefined;
+  if (job[1] !== '0') return meter(brief(label), Number(job[1]) / Number(job[2]), `${job[1]}k/${job[2]}k`);
+  const idle = idleJobs(rows);
+  return idle[0] === label ? note(idle.map(brief).join(', '), { label: 'at 0k' }) : null;
 };
 
 const FAVOR = /^(\d+) \+ (\d+) of (\d+)$/;
+const REASONS = [
+  [/^earning Daedalus reputation$/, 'held for Daedalus rep'],
+  [/^collecting (\d+\/\d+)$/, 'collecting augs $1'],
+];
 const installing = (value) => {
-  const reason = text(value).replace(/^no:? ?/, '');
+  const reason = REASONS.reduce((said, [pattern, plain]) => said.replace(pattern, plain), text(value).replace(/^no:? ?/, ''));
   if (value === 'yes') return note('installing', { tone: 'good' });
   return reason === '' ? note('not yet', { label: 'install' }) : note(reason, { label: 'install', tone: 'warn' });
 };
@@ -50,14 +59,14 @@ const augmenting = (label, value) => {
   if (label === 'queued') return stat(label, value, value > 0 ? { tone: 'good' } : {});
   if (label === 'affordable now') return stat('buyable', value === '-' ? 0 : text(value).split(', ').length);
   if (label === 'minutes since install') return null; // the clock on top shows it
-  if (favor !== null) return meter('favor', Number(favor[1]) / Number(favor[3]), `${favor[1]}+${favor[2]}/${favor[3]}`, { extra: Number(favor[2]) / Number(favor[3]) });
+  if (favor !== null) return meter('Daedalus favor', Number(favor[1]) / Number(favor[3]), `${favor[1]}→${Number(favor[1]) + Number(favor[2])}/${favor[3]}`, { extra: Number(favor[2]) / Number(favor[3]) });
   if (label === 'installing') return installing(value);
   return undefined;
 };
 
 const grafts = (label, value) => {
   const doing = text(value).match(/^grafting (.+)$/);
-  if (label === 'grafting') return note(doing?.[1] ?? text(value), { label: 'now', tone: doing === null ? tone(value) : 'info' });
+  if (label === 'grafting') return note(doing?.[1] ?? text(value).replace(/^nothing worth grafting is affordable$/, 'nothing affordable'), { label: 'now', tone: doing === null ? tone(value) : 'info' });
   if (label === 'entropy') return stat(label, value);
   if (label === 'donated to') return value === '-' ? null : stat('donated', text(value).split(', ').length);
   return undefined;
@@ -67,7 +76,7 @@ const SLEEVES = /^sleeve (\d+(?:, \d+)*)$/;
 const sleeves = (label, value) => {
   const who = text(value).match(SLEEVES);
   const levels = text(value).split(' ').map(Number);
-  if (who !== null) return slice(label, who[1].split(', ').length, text(label).includes('(refused)') ? { tone: 'warn' } : {});
+  if (who !== null) return slice(brief(label), who[1].split(', ').length, text(label).includes('(refused)') ? { tone: 'warn' } : {});
   if (label !== 'strength' || levels.some((level) => !Number.isFinite(level))) return undefined;
   return note(Math.min(...levels) === Math.max(...levels) ? `${levels[0]}` : `${Math.min(...levels)}-${Math.max(...levels)}`, { label });
 };
@@ -134,7 +143,7 @@ const blade = (label, value, rows) => {
 const REWARD = /^Gained (\d+) reputation for each of the following factions: (.+)$/;
 const reward = (value) => {
   const rep = text(value).match(REWARD);
-  if (rep !== null) return `${rep[1]} rep x${rep[2].split(', ').length}`;
+  if (rep !== null) return `${short(Number(rep[1]))} rep ×${rep[2].split(', ').length} factions`;
   return text(value).replace(/^Gained /, '').replace(/\d+\.\d{3,}/g, (digits) => short(Number(digits)));
 };
 const contracts = (label, value) => {
@@ -161,7 +170,33 @@ const board = (label, value, rows) => {
   if (label === 'playing') return note(text(value).replace(', ', ' '), { label: games === undefined ? 'game' : `game ${games}` });
   if (label === 'games this run') return pick(rows, 'playing') === undefined ? undefined : null;
   if (score === null) return undefined;
-  return meter(label, Number(score[1]) / Math.max(1, Number(score[1]) + Number(score[2])), `+${score[3]}%`);
+  return meter(brief(label), Number(score[1]) / Math.max(1, Number(score[1]) + Number(score[2])), `+${score[3]}%`);
+};
+
+const TARGET_ROW = /^(.+), (\d+) floors$/;
+const LOOT = [
+  [/^Trade\s+for\s+([\d.]+[kmbtq]?)\s+reputation\s+with\s+(.+)$/, (m) => `${tidy(m[1])} rep → ${brief(m[2])}`],
+  [/^Sell\s+for\s+\$([\d.]+[kmbtq]?)$/, (m) => `sold for $${tidy(m[1])}`],
+];
+const loot = (value) => {
+  const found = LOOT.find(([pattern]) => pattern.test(text(value)));
+  return found === undefined ? text(value) : found[1](text(value).match(found[0]));
+};
+const infiltrating = (label, value) => {
+  const target = text(value).match(TARGET_ROW);
+  if (label === 'target') return note(target === null ? text(value) : `${brief(target[1])} · ${target[2]} floors`, { label, tone: target === null ? 'warn' : 'info' });
+  if (label === 'every') return stat('every (s)', text(value).replace(/ s$/, ''));
+  if (label === 'last') return note(loot(value), { label });
+  if (label === 'for') return note(text(value), { label: 'rep for' });
+  return undefined;
+};
+
+const THREADS = /^(\d+)\/(\d+) busy$/;
+const specs = (label, value) => {
+  const threads = text(value).match(THREADS);
+  if (threads !== null) return meter('threads busy', Number(threads[1]) / Number(threads[2]), `${short(Number(threads[1]))}/${short(Number(threads[2]))}`);
+  if (label === 'training') return note(`${tidy(text(value).replace(/ threads$/, ''))} threads`, { label });
+  return undefined;
 };
 
 // first: the rows that lead the tile, in this order; the others keep the order of the module.
@@ -180,6 +215,8 @@ const VIEWS = {
   contracts: { rule: contracts, first: ['found', 'solved in total', 'left alone after a wrong answer'] },
   stanek: { rule: gift },
   go: { rule: board, first: ['playing'] },
+  infil: { rule: infiltrating, first: ['target', 'every', 'runs', 'lost'] },
+  specs: { rule: specs },
 };
 
 const position = (order, label) => (order.includes(label) ? order.indexOf(label) : order.length);

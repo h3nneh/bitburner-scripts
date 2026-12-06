@@ -61,3 +61,9 @@ test('columnsOf draws the tiles in the packed order', () => {
   assert.equal(made.children.length, 2);
   assert.deepEqual(made.children.map((column) => texts(column).filter((text) => text !== '')), [['a', 'one', 'b', 'two'], ['c', 'three']]);
 });
+
+test('a long note wraps over its two rows', () => {
+  const made = tile(theme, view([note('install ahead: sold everything for the install', { label: 'why' })]), 3, {});
+  assert.equal(styled(made, (style) => style.WebkitLineClamp === 2).length, 1);
+  assert.equal(styled(tile(theme, view([note('short', { label: 'why' })]), 3, {}), (style) => style.WebkitLineClamp === 2).length, 0);
+});

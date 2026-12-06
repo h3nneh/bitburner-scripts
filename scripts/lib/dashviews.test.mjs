@@ -27,7 +27,7 @@ test('hack shows gauges and one bar per target', () => {
   assert.deepEqual([blocks[0].label, blocks[0].part, blocks[0].text], ['threads', 0.75, '75%']);
   assert.deepEqual([blocks[1].label, blocks[1].part, blocks[1].text], ['rooted', 46 / 93, '46/93']);
   assert.deepEqual([blocks[2].label, blocks[2].text], ['waves', '8.59k']);
-  assert.deepEqual([blocks[3].part, blocks[3].text, blocks[3].tone], [1, '28.4k', 'good']);
+  assert.deepEqual([blocks[3].part, blocks[3].text, blocks[3].tone], [1, '28.4k thr', 'good']);
   assert.deepEqual([blocks[4].part, blocks[4].tone], [0.5, 'warn']);
 });
 
@@ -36,14 +36,18 @@ test('work shows the current job and one bar per faction', () => {
   assert.deepEqual(kinds(blocks), ['note', 'note', 'meter', 'meter']);
   assert.equal(blocks[0].text, 'Daedalus');
   assert.equal(blocks[1].text, '-54.2k');
-  assert.deepEqual([blocks[2].text, blocks[2].active], ['-36.2k', false]);
-  assert.deepEqual([blocks[3].part, blocks[3].text, blocks[3].active], [0.75, '-100', true]);
+  assert.deepEqual([blocks[2].text, blocks[2].active], ['36.2k left', false]);
+  assert.deepEqual([blocks[3].part, blocks[3].text, blocks[3].active], [0.75, '100 left', true]);
+  assert.equal(blocksOf('work', [['Church of the Machine God', '3427100 rep, 136597042 missing']])[0].label, 'Machine God');
 });
 
-test('company shows one bar per job', () => {
+test('company shows one bar per job and sums up the jobs not started', () => {
   const blocks = blocksOf('company', [['Blade Industries', '100k of 400k rep'], ['jobs', 'none yet']]);
-  assert.deepEqual([blocks[0].kind, blocks[0].part, blocks[0].text], ['meter', 0.25, '100k']);
+  assert.deepEqual([blocks[0].kind, blocks[0].label, blocks[0].part, blocks[0].text], ['meter', 'Blade Ind.', 0.25, '100k/400k']);
   assert.equal(blocks[1].kind, 'stats');
+  const idle = blocksOf('company', [['NWO', '8k of 400k rep'], ['ECorp', '0k of 400k rep'], ['MegaCorp', '0k of 400k rep'], ['Four Sigma', '0k of 400k rep']]);
+  assert.deepEqual(kinds(idle), ['meter', 'note']);
+  assert.deepEqual([idle[1].label, idle[1].text], ['at 0k', 'ECorp, MegaCorp, Four Sigma']);
 });
 
 test('augs counts instead of listing and shows the favor in two parts', () => {
@@ -51,8 +55,9 @@ test('augs counts instead of listing and shows the favor in two parts', () => {
   assert.deepEqual(kinds(blocks), ['stats', 'meter', 'note']);
   assert.deepEqual(blocks[0].items.map((item) => [item.label, item.value]), [['installed', '40'], ['queued', '0'], ['buyable', '3']]);
   assert.equal(statOf(blocks, 'buyable').tip, 'affordable now: A, B, C');
-  assert.deepEqual([blocks[1].part, blocks[1].extra, blocks[1].text], [0.25, 0.5, '40+80/160']);
-  assert.deepEqual([blocks[2].text, blocks[2].tone], ['earning Daedalus reputation', 'warn']);
+  assert.deepEqual([blocks[1].label, blocks[1].part, blocks[1].extra, blocks[1].text], ['Daedalus favor', 0.25, 0.5, '40→120/160']);
+  assert.deepEqual([blocks[2].label, blocks[2].text, blocks[2].tone], ['install', 'held for Daedalus rep', 'warn']);
+  assert.equal(blocksOf('augs', [['installing', 'no: collecting 25/30']])[0].text, 'collecting augs 25/30');
   assert.equal(statOf(blocksOf('augs', [['affordable now', '-']]), 'buyable').value, '0');
   assert.deepEqual(blocksOf('augs', [['installing', 'yes']]).map((block) => [block.text, block.tone]), [['installing', 'good']]);
   assert.deepEqual(blocksOf('augs', [['installing', 'no']]).map((block) => [block.text, block.tone]), [['not yet', undefined]]);
@@ -63,6 +68,7 @@ test('graft, hacknet, stanek and contracts become a few figures', () => {
   assert.deepEqual(kinds(graft), ['note', 'stats']);
   assert.equal(graft[0].tone, 'warn');
   assert.deepEqual(blocksOf('graft', [['grafting', 'grafting OmniTek InfoLoad']])[0].text, 'OmniTek InfoLoad');
+  assert.deepEqual(blocksOf('graft', [['grafting', 'nothing worth grafting is affordable']])[0].text, 'nothing affordable');
   const hacknet = blocksOf('hacknet', [['servers', 5], ['hashes/s', '5.316'], ['sold for', '40 m'], ['upgrades bought', 0]]);
   assert.deepEqual(hacknet[0].items.map((item) => [item.label, item.value]), [['servers', '5'], ['hash/s', '5.32'], ['sold', '40m'], ['upgrades', '0']]);
   const stanek = blocksOf('stanek', [['fragments', '8 charged, 1 boosters'], ['mean charges', 8658], ['mean strongest charge', '104.857k']]);
@@ -70,14 +76,34 @@ test('graft, hacknet, stanek and contracts become a few figures', () => {
   const contracts = blocksOf('contracts', [['found', 0], ['solved in total', 162], ['last reward', 'Gained 333 reputation for each of the following factions: A, B, C'], ['left alone after a wrong answer', 2]]);
   assert.deepEqual(kinds(contracts), ['stats', 'note']);
   assert.deepEqual(contracts[0].items.map((item) => [item.label, item.value, item.tone]), [['found', '0', undefined], ['solved', '162', undefined], ['failed', '2', 'warn']]);
-  assert.equal(contracts[1].text, '333 rep x3');
+  assert.equal(contracts[1].text, '333 rep ×3 factions');
   assert.equal(blocksOf('contracts', [['last reward', 'Gained $66.598m']])[0].text, '$66.6m');
   assert.equal(blocksOf('contracts', [['last reward', 'Gained 6666.666666666666 company reputation for NWO']])[0].text, '6.67k company reputation for NWO');
+});
+
+test('infil names target, pace and loot briefly', () => {
+  const infil = blocksOf('infil', [['target', 'Omnia Cybersystems, 22 floors'], ['every', '44 s'], ['runs', 50], ['lost', 1], ['last', 'Trade for 5.625k reputation with BitRunners'], ['for', 'BitRunners']]);
+  assert.deepEqual(kinds(infil), ['note', 'stats', 'note', 'note']);
+  assert.deepEqual([infil[0].label, infil[0].text], ['target', 'Omnia Cyber · 22 floors']);
+  assert.deepEqual(infil[1].items.map((item) => [item.label, item.value]), [['every (s)', '44'], ['runs', '50'], ['lost', '1']]);
+  assert.deepEqual([infil[2].label, infil[2].text], ['last', '5.63k rep → BitRunners']);
+  assert.deepEqual([infil[3].label, infil[3].text], ['rep for', 'BitRunners']);
+  assert.equal(blocksOf('infil', [['last', 'Sell for $73.706m']])[0].text, 'sold for $73.7m');
+  assert.equal(blocksOf('infil', [['last', 'Trade for\u00a05.557k\u00a0reputation with Daedalus']])[0].text, '5.56k rep → Daedalus'); // the game's button text has no-break spaces
+  assert.equal(blocksOf('infil', [['target', 'none']])[0].text, 'none');
+});
+
+test('specs shortens the thread counts', () => {
+  const specs = blocksOf('specs', [['RAM in use', '41.1/91.1 TB'], ['threads', '29049/52554 busy'], ['training', '2627 threads']]);
+  assert.deepEqual(kinds(specs), ['meter', 'meter', 'note']);
+  assert.deepEqual([specs[1].label, specs[1].part, specs[1].text], ['threads busy', 29049 / 52554, '29k/52.6k']);
+  assert.deepEqual([specs[2].label, specs[2].text], ['training', '2.63k threads']);
 });
 
 test('sleeves and gang show who does what as slices', () => {
   const sleeves = blocksOf('sleeves', [['crime Homicide', 'sleeve 0, 1, 2'], ['faction NiteSec (refused)', 'sleeve 3'], ['strength', '35 35 60 71']]);
   assert.deepEqual(kinds(sleeves), ['split', 'legend', 'legend', 'note']);
+  assert.equal(blocksOf('sleeves', [['company KuaiGong International', 'sleeve 3']])[1].label, 'company KuaiGong Intl');
   assert.deepEqual(sleeves[0].items.map((item) => item.value), [3, 1]);
   assert.equal(sleeves[2].tone, 'warn');
   assert.equal(sleeves[3].text, '35-71');

@@ -1,7 +1,7 @@
 // The tiles of the dashboard as React elements (no JSX, no ns calls). Every block is one row of ROW
 // pixels (stats: two), so the layout can count rows instead of measuring.
 import { trend } from './dash.js';
-import { fit, size } from './dashblocks.js';
+import { fit, long, size } from './dashblocks.js';
 
 export const ROW = 20;
 export const GAP = 6;
@@ -58,13 +58,24 @@ const meter = (theme, block) =>
   el(
     'div',
     { title: block.tip, style: { display: 'flex', alignItems: 'center', gap: 6, height: ROW } },
-    el('span', { style: { flex: '0 0 40%', color: block.active ? theme.primarylight : theme.secondary, fontWeight: block.active ? 'bold' : 'normal', ...ONE_LINE } }, block.label),
+    el('span', { style: { flex: '0 0 48%', color: block.active ? theme.primarylight : theme.secondary, fontWeight: block.active ? 'bold' : 'normal', ...ONE_LINE } }, block.label),
     gauge(theme, { part: block.part, extra: block.extra, color: toneColor(theme, block.tone, theme.primary) }),
     el('span', { style: { flex: '0 0 auto', minWidth: 38, maxWidth: '45%', textAlign: 'right', color: theme.primary, ...ONE_LINE } }, block.text),
   );
 
-const note = (theme, block) =>
+const WRAP = { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden', lineHeight: `${ROW}px` };
+
+// A long note: label and text run on over two rows.
+const longNote = (theme, block) =>
   el(
+    'div',
+    { title: block.tip, style: WRAP },
+    block.label === undefined ? null : el('span', { style: { color: theme.secondary, marginRight: 8 } }, block.label),
+    el('span', { style: { color: toneColor(theme, block.tone, theme.primary) } }, block.text),
+  );
+
+const note = (theme, block) =>
+  long(block) ? longNote(theme, block) : el(
     'div',
     { title: block.tip, style: { display: 'flex', justifyContent: 'space-between', gap: 8, height: ROW } },
     block.label === undefined ? null : el('span', { style: { flex: 'none', maxWidth: '50%', color: theme.secondary, ...ONE_LINE } }, block.label),

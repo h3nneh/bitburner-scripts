@@ -62,3 +62,9 @@ test('tracked lists the numbers that get a sparkline', () => {
   ];
   assert.deepEqual(tracked(views), [['gang/respect', 193730], ['corp/profit/s', 3e6]]);
 });
+
+test('a long note takes two rows so that it can wrap instead of being cut', () => {
+  assert.equal(size(note('install ahead: sold everything for the install', { label: 'why' })), 2);
+  assert.equal(size(note('needs 100 in every combat stat to join')), 2);
+  assert.equal(size(note('held for Daedalus rep', { label: 'install' })), 1);
+});

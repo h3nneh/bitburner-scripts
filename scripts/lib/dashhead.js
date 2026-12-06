@@ -124,7 +124,7 @@ export const strip = (theme, dots, troubles) => {
     'div',
     { style: { display: 'flex', alignItems: 'center', gap: 4, height: ROW, flex: 'none', padding: '0 2px', overflow: 'hidden' } },
     ...dots.map(dot),
-    el('span', { style: { ...small(theme), flex: 'none', marginLeft: 6 } }, `${fine}/${dots.length}`),
+    el('span', { style: { ...small(theme), flex: 'none', marginLeft: 6 } }, `${fine}/${dots.length} scripts ok`),
     ...troubles.map((trouble, at) => el('span', { key: `trouble${at}`, style: { marginLeft: 10, color: toneColor(theme, trouble.tone, theme.warning), ...ONE_LINE } }, trouble.text)),
   );
 };

@@ -50,13 +50,18 @@ test('race works without finished runs and with a broken log', () => {
 test('path shows the three steps to the end of the BitNode', () => {
   const start = path({ pill: false, joined: false, level: 1250, need: null, money: 5e10, augs: 12, work: null, marks: {} });
   assert.deepEqual(start, [
-    { label: 'Daedalus', done: false, part: 0.5, detail: '12 augs' },
+    { label: 'Daedalus', done: false, part: 0.5, detail: 'hack 1250/2500' },
     { label: 'The Red Pill', done: false, part: 0, detail: '' },
     { label: 'w0r1d_d43m0n', done: false, part: 0, detail: 'hack 1250' },
   ]);
+  assert.equal(path({ pill: false, joined: false, level: 1250, need: null, money: 5e10, augs: 12, work: null, marks: {}, etas: { join: 90 } })[0].detail, 'hack 1250/2500 · 1.5 h');
+  assert.equal(path({ pill: false, joined: false, level: 263, need: null, money: 1e9, augs: 43, work: null, marks: {}, etas: { join: 9e12 } })[0].detail, 'hack 263/2500'); // a pace far off is no forecast
+  assert.deepEqual(path({ pill: false, joined: false, level: 2600, need: null, money: 2.5e10, augs: 12, work: null, marks: {} })[0], { label: 'Daedalus', done: false, part: 0.25, detail: '$25b/100b' });
+  assert.equal(path({ pill: false, joined: false, level: 2600, need: null, money: 2e11, augs: 28, work: null, marks: {} })[0].detail, '28 augs');
   const joined = path({ pill: false, joined: true, level: 3000, need: null, money: 1e12, augs: 40, work: [['Daedalus', '500000 rep, 1500000 missing']], marks: { daedalus: 19.2 } });
   assert.deepEqual(joined[0], { label: 'Daedalus', done: true, part: 1, detail: '19.2 h' });
   assert.deepEqual(joined[1], { label: 'The Red Pill', done: false, part: 0.25, detail: '500k/2m rep' });
+  assert.equal(path({ pill: false, joined: true, level: 3000, need: null, money: 1e12, augs: 40, work: [['Daedalus', '500000 rep, 1500000 missing']], marks: {}, etas: { pill: 30 } })[1].detail, '500k/2m rep · 30 min');
   assert.equal(path({ pill: false, joined: true, level: 1, need: null, money: 0, augs: 0, work: ['odd', null, ['Daedalus', '1 rep, 3 missing']], marks: {} })[1].part, 0.25);
   const ready = path({ pill: false, joined: true, level: 3000, need: null, money: 1e12, augs: 40, work: [['player', 'x']], marks: {} });
   assert.deepEqual(ready[1], { label: 'The Red Pill', done: false, part: 1, detail: 'buy + install' });

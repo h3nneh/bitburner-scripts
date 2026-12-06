@@ -53,8 +53,13 @@ const runs = (items) =>
 // Items in row order -> blocks: neighbouring stats share a row (at most `limit` each), slices form one bar.
 export const group = (items, limit) => runs(items).flatMap((same) => bundle(same[0].kind, same, limit));
 
+const LONG = 30; // characters of label and text from which a note wraps over two rows
+
+// Whether a note is too long for one row of a tile.
+export const long = (block) => block.kind === 'note' && `${block.label ?? ''} ${block.text}`.trim().length > LONG;
+
 // Rows of the tile that a block takes.
-export const size = (block) => (block.kind === 'stats' ? 2 : 1);
+export const size = (block) => (block.kind === 'stats' || long(block) ? 2 : 1);
 
 // Rows a tile wants: its title and all blocks.
 export const want = (blocks) => blocks.reduce((sum, block) => sum + size(block), 1);
