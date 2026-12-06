@@ -5,8 +5,10 @@ one entry point keeps every game system running, finishes the BitNode and starts
 
 ## Start
 
-In the game terminal: `run main.js`. Everything else follows from there, also after an
-augmentation install or a destroyed BitNode.
+In the game terminal: `run boot.js`. Everything else follows from there, also after an
+augmentation install or a destroyed BitNode. `boot.js` fits into the 8 GB of a first game: it
+earns the trip to the casino with crime, wins the casino's limit, puts it into home RAM and then
+starts `main.js`; on a big home computer it starts `main.js` at once.
 
 ## Layout
 
@@ -15,6 +17,8 @@ augmentation install or a destroyed BitNode.
 | `scripts/main.js` | Entry point: keeps the daemons alive and runs the one-shot actions in turn |
 | `scripts/manager.js` | Hack batching over all servers; idle threads boost reputation and charge Stanek's Gift |
 | `scripts/act/*.js` | One-shot actions: programs, home upgrades, factions, backdoors, company jobs, grafting and donations, work, sleeves, gang, hacknet, coding contracts, augmentations, destroying the BitNode |
+| `scripts/hand/*.js` | The same actions done on the game's page, for playing without the Singularity API: `turn.js` (programs, home RAM, back doors, factions, work, augmentations), `augs.js` (buy and install), `destroy.js` (BitNode end), `do.js` and `term.js` (one action, one terminal command) |
+| `scripts/darknet.js`, `w/dnet-*.js` | Darknet: crawls and cracks the network, opens caches, phishes for charisma, walks the labyrinths (on trial, see below) |
 | `scripts/stocks.js`, `corp.js`, `bladeburner.js`, `go.js`, `fleet.js` | Daemons for the stock market, corporation, Bladeburner, IPvGO and cloud servers |
 | `scripts/dash.js` | In-game dashboard (tail window) fed by `status/<name>.txt` files that every module writes |
 | `scripts/boost.js` | Time compression (exploit): the engine and script timers run faster; game time is unchanged |
@@ -50,12 +54,35 @@ augmentation install or a destroyed BitNode.
   them to `data/errors.txt`, `main.js` survives a failed round and the dashboard shows recent
   errors as a tile.
 
+## Without the Singularity API
+
+A first game has no Source-File 4, so nothing can be done through `ns.singularity`. The suite
+then plays through the game's page the way a player would click (`lib/caps.js` decides,
+`hand/turn.js` acts):
+
+- `lib/ui.js` finds things on a page, `lib/hands.js` lists the clicks of every action,
+  `lib/screen.js` carries them out on the live page, and `lib/reads.js` reads reputation, favor,
+  prices and requirements off the factions and augmentation pages. The multipliers of the
+  augmentations come from a table (`lib/augdata.js`), because the page does not show them.
+- The decisions are the same planners' as with the API (`lib/handplan.js` and `lib/handaugs.js`
+  feed them from the page reads).
+- One script at a time has the page (`data/ui.txt`); the infiltration bot waits meanwhile, so the
+  pages are read only when something changed or every twenty game minutes.
+- An install or a new BitNode stops every script; a command left waiting on the page types
+  `run boot.js` into the terminal afterwards.
+- `data/hands.txt` rehearses this where the API exists: any text plays everything by hand,
+  `end` only the BitNode's end. `main.js` reads it at its start.
+- Reading the page costs no RAM. `w/call.js` with `lib/remote.js` runs one API function in a
+  short-lived script that pays for that function alone.
+
 ## Limits
 
-- Without Singularity (Source-File 4 or BitNode 4) only the hacking, stock, hacknet, contract and
-  Go parts run; factions, augmentations and the BitNode end then need the player.
-- No RAM dodging yet: the one-shot actions need tens of GB with Source-File 4.3 and far more below.
-- Not built: darknet. The corporation runs but is not tuned.
+- By hand there is no company work, no grafting and no donating, and Daedalus is assumed to ask
+  for 30 augmentations.
+- The darknet module is on trial (`data/darknet-trial.txt`: `on`, `alternate` or empty): at high
+  time compression its phishers load the game's only thread. `alternate` runs it in every other
+  BitNode so that neighbouring runs compare.
+- The corporation runs but is not tuned.
 
 ## Development
 
