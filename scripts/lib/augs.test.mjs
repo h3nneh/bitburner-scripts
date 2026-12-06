@@ -207,27 +207,28 @@ test('worth with the stat weights ranks what lifts the infiltration target', () 
   assert.equal(worth({}, RED_PILL, STAT_WEIGHTS), 100);
 });
 
-test('pendingAugs names the hacking augmentations an install would throw away', () => {
+test('pendingAugs names the hacking augmentations of the faction being fed that an install would throw away', () => {
   const offers = [
     { name: 'near', faction: 'A', hacking: Math.log(1.3), rep: 363e3, repReq: 471e3, price: 4e9 },
     { name: 'far', faction: 'A', hacking: Math.log(1.15), rep: 363e3, repReq: 1649e3, price: 8e9 },
     { name: 'weak', faction: 'A', hacking: Math.log(1.02), rep: 363e3, repReq: 400e3, price: 1e9 },
-    { name: 'costly', faction: 'B', hacking: Math.log(1.1), rep: 200e3, repReq: 188e3, price: 30e9 },
-    { name: 'dream', faction: 'B', hacking: Math.log(1.7), rep: 200e3, repReq: 188e3, price: 46e12 },
-    { name: 'planned', faction: 'B', hacking: Math.log(1.1), rep: 200e3, repReq: 188e3, price: 1e9 },
-    { name: 'owned', faction: 'B', hacking: Math.log(1.1), rep: 0, repReq: 100e3, price: 1e9 },
-    { name: 'near', faction: 'gang', hacking: Math.log(1.3), rep: 0, repReq: 471e3, price: 4e9 },
+    { name: 'earned', faction: 'A', hacking: Math.log(1.1), rep: 363e3, repReq: 330e3, price: 30e9 },
+    { name: 'elsewhere', faction: 'B', hacking: Math.log(1.1), rep: 150e3, repReq: 188e3, price: 1e9 },
+    { name: 'planned', faction: 'A', hacking: Math.log(1.1), rep: 363e3, repReq: 400e3, price: 1e9 },
+    { name: 'owned', faction: 'A', hacking: Math.log(1.1), rep: 363e3, repReq: 400e3, price: 1e9 },
   ];
-  // Reputation is wiped by an install: 'near' is 108k away. 'costly' has its reputation and the money is close.
-  assert.deepEqual(pendingAugs({ offers, owned: ['owned'], planned: ['planned'], money: 10e9 }), ['near', 'costly']);
-  assert.deepEqual(pendingAugs({ offers: [], owned: [], planned: [], money: 0 }), []);
+  // Reputation is wiped by an install: 'near' is 108k away and the infiltrations pay into its faction.
+  // What has its reputation but not the money is not waited for (measured: that doubled the windows).
+  assert.deepEqual(pendingAugs({ offers, owned: ['owned'], planned: ['planned'], fed: 'A' }), ['near']);
+  assert.deepEqual(pendingAugs({ offers, owned: [], planned: [], fed: 'B' }), ['elsewhere']);
+  assert.deepEqual(pendingAugs({ offers, owned: [], planned: [], fed: '' }), []);
 });
 
 test('shouldInstall waits for the hacking augmentations whose reputation is nearly earned, but not forever', () => {
   const base = { names: ['a', 'b'], minutes: 60, installed: 40, required: 31, gain: 0.3 };
   assert.equal(shouldInstall(base), true);
   assert.equal(shouldInstall({ ...base, pending: ['near'] }), false);
-  assert.equal(shouldInstall({ ...base, pending: ['near'], minutes: 400 }), true);
+  assert.equal(shouldInstall({ ...base, pending: ['near'], minutes: 250 }), true);
   // While the number of augmentations counts nothing is held back.
   assert.equal(shouldInstall({ names: ['a', 'b', 'c', 'd', 'e', 'f'], minutes: 10, installed: 10, required: 31, pending: ['near'] }), true);
 });

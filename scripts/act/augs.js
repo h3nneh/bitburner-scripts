@@ -11,6 +11,7 @@ const VALUE_FILE = 'data/stocks-value.txt'; // value of the open stock positions
 const SPEED_FILE = 'speed.txt';
 const CLOCK_FILE = 'data/clock.txt'; // state of the game clock, see gameClock
 const INSTALL_FILE = 'data/install.txt'; // 'pending' | 'hold' | '', read by act/graft.js
+const FED_FILE = 'data/infil.txt'; // the faction the infiltrations pay into, from act/work.js
 const DAEDALUS = 'Daedalus';
 const CAPS_FILE = 'data/caps.txt';
 const WORTH_FILE = 'data/worth.txt'; // { augmentation: worth }, read by act/work.js to direct the reputation
@@ -88,7 +89,7 @@ export const main = guarded('act/augs.js', async (ns) => {
   const batch = batchGain(ns, { plan, queued, offers, factions });
   const gain = batch.hacking;
   const lift = liftOf(ns, batch.stats);
-  const pending = pendingAugs({ offers, owned, planned: names, money: ns.getServerMoneyAvailable('home') });
+  const pending = pendingAugs({ offers, owned, planned: names, fed: ns.read(FED_FILE) });
   const go = shouldInstall({ names: counted, minutes, daedalus, installed, required, gain, lift, pending });
   const state = installState({ install: go, daedalus, installed, queued: counted.length, required });
   ns.write(INSTALL_FILE, state, 'w');

@@ -103,16 +103,14 @@ export const governorLevels = ({ price, repReq, rep, money, step = PRICE_STEP, l
 // names: augmentations queued or about to be bought; minutes since the last install;
 const PENDING_GAIN = Math.log(1.05); // hacking multiplier an augmentation has to add to be waited for
 const REP_REACH = 250e3; // reputation still missing that is worth the wait (under an hour of infiltration)
-const MONEY_REACH = 5; // times the money an augmentation may cost to be waited for
-const HOLD_LIMIT = 300; // game minutes since the last install after which nothing is waited for
+const HOLD_LIMIT = 240; // game minutes since the last install after which nothing is waited for
 
 // An install wipes the reputation with every faction. The hacking augmentations it would throw away:
-// those whose reputation is nearly earned, and those that have it but not yet the money.
-// offers: [{ name, hacking, rep, repReq, price }]; planned: names queued or about to be bought.
-export const pendingAugs = ({ offers, owned, planned, money }) => {
-  const open = offers.filter((o) => o.name !== NFG && (o.hacking ?? 0) >= PENDING_GAIN && !owned.includes(o.name) && !planned.includes(o.name));
-  const near = open.filter((o) => (o.rep >= o.repReq ? o.price <= money * MONEY_REACH : o.repReq - o.rep <= REP_REACH));
-  return [...new Set(near.map((o) => o.name))];
+// those of the faction the infiltrations pay into (`fed`) whose reputation is nearly earned.
+// offers: [{ name, faction, hacking, rep, repReq }]; planned: names queued or about to be bought.
+export const pendingAugs = ({ offers, owned, planned, fed }) => {
+  const open = offers.filter((o) => o.faction === fed && o.name !== NFG && (o.hacking ?? 0) >= PENDING_GAIN && !owned.includes(o.name) && !planned.includes(o.name));
+  return [...new Set(open.filter((o) => o.rep < o.repReq && o.repReq - o.rep <= REP_REACH).map((o) => o.name))];
 };
 
 // daedalus: { joined, favor, favorGain, favorNeeded } or undefined;
