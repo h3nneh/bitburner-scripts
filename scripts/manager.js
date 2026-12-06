@@ -21,6 +21,7 @@ const XP_TAG = 'xp'; // last argument of these workers, tells them apart from th
 const CHARGE_WORKER = 'w/charge.js'; // charges one fragment of Stanek's Gift
 const CHARGE_RAM = 2;
 const CHARGE_PART = 0.6;
+const CHARGE_REPEATS = 8; // charges per round: a round starts only every few game seconds
 const SPARE_SHARE = 0.1; // share of all threads kept from the waves for charging while no charge runs
 const CHARGE_FILE = 'data/charge.txt'; // [{ x, y }] fragment roots, from act/stanek.js
 const HOME_RESERVE = 12; // default: the manager itself plus room for ad-hoc scripts
@@ -181,7 +182,7 @@ const train = (ns, pool, running, host, wanted) => {
   return { trainers, trained: host, rest, training: trainers.reduce((sum, t) => sum + t.threads, 0) };
 };
 
-// Idle threads boost the reputation gain and charge Stanek's Gift, one fragment per round.
+// Idle threads boost the reputation gain and charge Stanek's Gift, one fragment per round (data/charge.txt repeats the weighty ones).
 const useSpare = (ns, pool, state) => {
   const boosters = spend(ns, pool, state.boosters ?? [], { script: REP_WORKER, ram: REP_RAM, part: REP_PART, args: [] });
   const roots = JSON.parse(ns.read(CHARGE_FILE) || '[]');
@@ -189,7 +190,7 @@ const useSpare = (ns, pool, state) => {
   const before = state.chargers ?? [];
   if (roots.length === 0) return { boosters, chargers: before, turn };
   const root = roots[turn % roots.length];
-  const chargers = spend(ns, pool, before, { script: CHARGE_WORKER, ram: CHARGE_RAM, part: CHARGE_PART, args: [root.x, root.y] });
+  const chargers = spend(ns, pool, before, { script: CHARGE_WORKER, ram: CHARGE_RAM, part: CHARGE_PART, args: [root.x, root.y, CHARGE_REPEATS] });
   const fresh = chargers.some((pid) => !before.includes(pid));
   return { boosters, chargers, turn: fresh ? turn + 1 : turn };
 };
