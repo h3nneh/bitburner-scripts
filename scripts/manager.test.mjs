@@ -11,7 +11,7 @@ const world = () => ({
 
 const fakeNs = ({ files = [], level = 10, maxSleeps = 0, running = [] } = {}) => {
   const servers = world();
-  const calls = { exec: [], rep: [], charge: [], scp: [], opened: [], written: {} };
+  const calls = { exec: [], rep: [], charge: [], scp: [], opened: [], killed: [], written: {} };
   let sleeps = 0;
   const get = (key) => (host) => servers[host][key];
   return {
@@ -48,6 +48,7 @@ const fakeNs = ({ files = [], level = 10, maxSleeps = 0, running = [] } = {}) =>
       return calls.exec.push(args) + 100;
     },
     isRunning: (pid) => pid > 100 || running.includes(pid),
+    kill: (pid) => calls.killed.push(pid) > 0,
     read: () => '',
     ps: () => [],
     write: (name, text) => void (calls.written[name] = text),
@@ -60,7 +61,7 @@ const fakeNs = ({ files = [], level = 10, maxSleeps = 0, running = [] } = {}) =>
 
 test('tick roots open servers, deploys workers and launches a wave', () => {
   const ns = fakeNs();
-  const state = tick(ns, { ready: [], wave: 0 }, 1000);
+  const state = tick(ns, { ready: [], wave: 0, train: false }, 1000);
   assert.equal(ns.servers.n00dles.root, true);
   assert.equal(ns.servers.CSEC.root, true);
   assert.equal(ns.servers['iron-gym'].root, false);
@@ -196,9 +197,9 @@ test('tick charges the listed Stanek fragments in turn with idle threads', () =>
   assert.equal(second.turn, 2);
 });
 
-test('tick reserves a share of all threads for hacking experience before the waves, once at a time', () => {
+test('tick keeps a share of all threads training hacking experience in a loop, before the waves', () => {
   const ns = fakeNs({ files: ['BruteSSH.exe'], level: 1 });
-  const isXp = (args) => args[0] === 'w/weaken.js' && args[5] === 'xp';
+  const isXp = (args) => args[0] === 'w/train.js' && args.at(-1) === 'xp';
   const first = tick(ns, { ready: [], wave: 0 }, 1000);
   const started = ns.calls.exec.filter(isXp);
   const threads = (list) => list.reduce((sum, args) => sum + args[2], 0);
@@ -206,8 +207,19 @@ test('tick reserves a share of all threads for hacking experience before the wav
   assert.ok(threads(started) >= 0.3 * threads(ns.calls.exec), `${threads(started)} of ${threads(ns.calls.exec)}`);
   assert.ok(ns.calls.exec.findIndex(isXp) === 0, 'experience comes before the waves');
   assert.equal(first.trainers.length, started.length);
+  assert.equal(first.trainers.reduce((sum, t) => sum + t.threads, 0), threads(started));
+  // The trainers keep running: the next tick starts none and stops none.
   tick(ns, first, 2000);
   assert.equal(ns.calls.exec.filter(isXp).length, started.length);
+  assert.deepEqual(ns.calls.killed, []);
+});
+
+test('tick stops the trainers when experience is no longer what the run waits for', () => {
+  const ns = fakeNs({ files: ['BruteSSH.exe'], level: 1 });
+  const first = tick(ns, { ready: [], wave: 0 }, 1000);
+  const after = tick(ns, { ...first, train: false }, 2000);
+  assert.deepEqual(ns.calls.killed.toSorted(), first.trainers.map((t) => t.pid).toSorted());
+  assert.deepEqual(after.trainers, []);
 });
 
 test('tick keeps threads back for Stanek charging even when the waves want everything', () => {

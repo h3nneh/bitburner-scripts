@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SPACING_MS, STEP_MS, jobs, slotsFor, waveSpan, spareSlots, allocate, appraise, buildPool, delays, planWave, poolSize, rankTargets, score, waveSize, needsXp, xpShare, xpTarget } from './plan.js';
+import { SPACING_MS, STEP_MS, jobs, slotsFor, waveSpan, spareSlots, allocate, appraise, buildPool, delays, planWave, poolSize, rankTargets, score, waveSize, needsXp, xpShare, xpTarget, trainerPlan } from './plan.js';
 
 const server = (over = {}) => ({
   host: 'x', root: true, maxRam: 16, usedRam: 0, maxMoney: 1e6, money: 1e6, sec: 5, minSec: 5, reqHack: 1, ports: 0, ...over,
@@ -216,4 +216,18 @@ test('xpShare reserves many threads for experience below the level the BitNode a
 test('needsXp tells whether the hacking level is still below what the BitNode asks for', () => {
   assert.equal(needsXp({ level: 100, servers: [] }), true);
   assert.equal(needsXp({ level: 2500, servers: [] }), false);
+});
+
+test('trainerPlan keeps running trainers, tops them up and starts over when the target or the share changes', () => {
+  const alive = [{ pid: 1, threads: 60 }, { pid: 2, threads: 40 }];
+  // Close enough: nothing to do.
+  assert.deepEqual(trainerPlan({ alive, host: 'a', trained: 'a', wanted: 105 }), { keep: alive, stop: [], missing: 0 });
+  // The fleet grew: only the difference is started.
+  assert.deepEqual(trainerPlan({ alive, host: 'a', trained: 'a', wanted: 300 }), { keep: alive, stop: [], missing: 200 });
+  // Far too many (the level is reached, the share dropped): start over with what is wanted.
+  assert.deepEqual(trainerPlan({ alive, host: 'a', trained: 'a', wanted: 10 }), { keep: [], stop: alive, missing: 10 });
+  // Another server trains better now.
+  assert.deepEqual(trainerPlan({ alive, host: 'b', trained: 'a', wanted: 100 }), { keep: [], stop: alive, missing: 100 });
+  assert.deepEqual(trainerPlan({ alive: [], host: null, trained: undefined, wanted: 100 }), { keep: [], stop: [], missing: 0 });
+  assert.deepEqual(trainerPlan({ alive: [], host: 'a', trained: undefined, wanted: 100 }), { keep: [], stop: [], missing: 100 });
 });

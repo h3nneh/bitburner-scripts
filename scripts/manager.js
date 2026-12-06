@@ -2,7 +2,7 @@
 // from every rooted server against the best targets; a share of the threads trains hacking experience.
 // Start: `run manager.js [home reserve GB] [notrain]`.
 import { crawl, routes } from './lib/net.js';
-import { SPACING_MS, THREAD_RAM, allocate, buildPool, jobs, planWave, poolSize, rankTargets, slotsFor, spareSlots, waveSize, waveSpan, needsXp, xpShare, xpTarget } from './lib/plan.js';
+import { SPACING_MS, THREAD_RAM, allocate, buildPool, jobs, planWave, poolSize, rankTargets, slotsFor, spareSlots, waveSize, waveSpan, needsXp, trainerPlan, xpShare, xpTarget } from './lib/plan.js';
 import { specRows } from './lib/specs.js';
 import { statusFile, statusText } from './lib/status.js';
 import { guarded } from './lib/guard.js';
@@ -13,6 +13,7 @@ const MAX_OFFSET_MS = 600000; // longest extra delay for a wave appended behind 
 const REP_WORKER = 'w/rep.js'; // raises the reputation gain of faction work while it runs
 const REP_RAM = 4;
 const REP_PART = 0.2; // share of the idle threads that boost reputation (the boost grows only with their logarithm)
+const TRAINER = 'w/train.js'; // weakens in a loop for experience
 const XP_TAG = 'xp'; // last argument of these workers, tells them apart from the waves
 const CHARGE_WORKER = 'w/charge.js'; // charges one fragment of Stanek's Gift
 const CHARGE_RAM = 2;
@@ -57,7 +58,7 @@ const tryRoot = (ns, server, owned) => {
 // Copies the workers to newly rooted servers; returns the hosts that have them.
 const deploy = (ns, servers, ready) => {
   const fresh = servers.filter((s) => s.root && s.maxRam > 0 && s.host !== 'home' && !ready.includes(s.host));
-  const done = fresh.filter((s) => ns.scp([...Object.values(WORKERS), REP_WORKER, CHARGE_WORKER], s.host, 'home'));
+  const done = fresh.filter((s) => ns.scp([...Object.values(WORKERS), TRAINER, REP_WORKER, CHARGE_WORKER], s.host, 'home'));
   return [...ready, ...done.map((s) => s.host)];
 };
 
@@ -161,14 +162,17 @@ const spend = (ns, pool, running, extra) => {
   return spareSlots(pool, extra.part, extra.ram).map((slot) => ns.exec(extra.script, slot.host, slot.threads, ...extra.args)).filter((pid) => pid > 0);
 };
 
-// Weakens `host` for hacking experience with `wanted` threads, unless an earlier round still runs.
-// running: { pids, threads } of the last round. Returns { trainers (pids), rest (the pool that is left
-// for the waves), training (threads at work) }.
+// Keeps `wanted` threads weakening `host` in a loop for hacking experience (see trainerPlan).
+// running: { list: [{ pid, threads }], host } of the last tick. Returns { trainers, trained (their
+// server), rest (the pool that is left for the waves), training (threads at work) }.
 const train = (ns, pool, running, host, wanted) => {
-  const alive = running.pids.filter((pid) => ns.isRunning(pid));
-  if (alive.length > 0 || host === null || wanted < 1) return { trainers: alive, rest: pool, training: alive.length > 0 ? running.threads : 0 };
-  const { placed, rest } = allocate(pool, wanted);
-  return { trainers: placed.map((slot) => ns.exec(WORKERS.w, slot.host, slot.threads, host, 0, XP_TAG)).filter((pid) => pid > 0), rest, training: poolSize(placed) };
+  const alive = running.list.filter((t) => ns.isRunning(t.pid));
+  const plan = trainerPlan({ alive, host, trained: running.host, wanted });
+  plan.stop.forEach((t) => ns.kill(t.pid));
+  const { placed, rest } = plan.missing > 0 ? allocate(pool, plan.missing) : { placed: [], rest: pool };
+  const fresh = placed.map((slot) => ({ pid: ns.exec(TRAINER, slot.host, slot.threads, host, XP_TAG), threads: slot.threads })).filter((t) => t.pid > 0);
+  const trainers = [...plan.keep, ...fresh];
+  return { trainers, trained: host, rest, training: trainers.reduce((sum, t) => sum + t.threads, 0) };
 };
 
 // Idle threads boost the reputation gain and charge Stanek's Gift, one fragment per round.
@@ -187,7 +191,7 @@ const useSpare = (ns, pool, state) => {
 export const tick = (ns, state, now) => {
   const reserve = { home: Math.min(RESERVE_CAP, Math.max(state.reserve ?? HOME_RESERVE, ns.getServerMaxRam('home') / 2)) };
   const owned = CRACKERS.filter(([file]) => ns.fileExists(file, 'home'));
-  const workerRam = ns.ps('home').filter((proc) => Object.values(WORKERS).includes(proc.filename)).reduce((sum, proc) => sum + proc.threads * THREAD_RAM, 0);
+  const workerRam = ns.ps('home').filter((proc) => [...Object.values(WORKERS), TRAINER].includes(proc.filename)).reduce((sum, proc) => sum + proc.threads * THREAD_RAM, 0);
   const seen = crawl((host) => ns.scan(host).filter((name) => !name.startsWith(HACKNET_PREFIX))).map((host) => facts(ns, host));
   const servers = seen.map((s) => ({ ...s, root: tryRoot(ns, s, owned), workerRam: s.host === 'home' ? workerRam : 0 }));
   const ready = deploy(ns, servers, state.ready);
@@ -196,7 +200,7 @@ export const tick = (ns, state, now) => {
   const capacity = poolSize(buildPool(usable.map((s) => ({ ...s, usedRam: 0, workerRam: 0 })), reserve));
   const scale = Math.max(1, Number(ns.read(SPEED_FILE)) || 1);
   const targets = rankTargets(servers, level, capacity, intelFor(ns, scale));
-  const { trainers, rest, training } = train(ns, buildPool(usable, reserve), { pids: state.trainers ?? [], threads: state.training ?? 0 }, xpTarget(servers, level), state.train === false ? 0 : Math.floor(capacity * xpShare({ level, servers })));
+  const { trainers, trained, rest, training } = train(ns, buildPool(usable, reserve), { list: state.trainers ?? [], host: state.trained }, xpTarget(servers, level), state.train === false ? 0 : Math.floor(capacity * xpShare({ level, servers })));
   // Stanek's Gift counts the largest charge: without threads of its own it would get none once the waves fill the RAM.
   const waiting = JSON.parse(ns.read(CHARGE_FILE) || '[]').length > 0 && !(state.chargers ?? []).some((pid) => ns.isRunning(pid));
   const kept = allocate(rest.filter((slot) => slot.host !== 'home'), waiting ? Math.floor(capacity * SPARE_SHARE) : 0); // chargers run away from home
@@ -208,7 +212,7 @@ export const tick = (ns, state, now) => {
   const home = JSON.parse(ns.read(HOME_FILE) || 'null');
   ns.write(statusFile('specs'), statusText(specRows({ servers, home, training, capacity, busy: capacity - poolSize(end.pool) }), now), 'w');
   const extras = useSpare(ns, [...kept.placed, ...allocate(end.pool, end.owed).rest], state);
-  return { ...state, ...extras, trainers, training, ready, wave: end.wave, flights: end.flights, tails: end.tails, clock, at: now };
+  return { ...state, ...extras, trainers, trained, ready, wave: end.wave, flights: end.flights, tails: end.tails, clock, at: now };
 };
 
 /** @param {NS} ns */

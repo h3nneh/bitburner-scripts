@@ -175,3 +175,19 @@ const XP_SHARES = { below: 0.4, above: 0.05 };
 // of the BitNode, and a thread that only trains earns many times the experience of one in a wave.
 export const needsXp = ({ level, servers }) => level < Math.max(DAEDALUS_LEVEL, servers.find((s) => s.host === LAST_SERVER)?.reqHack ?? 0);
 export const xpShare = (facts) => (needsXp(facts) ? XP_SHARES.below : XP_SHARES.above);
+
+const TOP_UP = 0.1; // share of the wanted threads that has to be missing before more are started
+const TRIM = 1.25; // share of the wanted threads above which the trainers start over
+
+// Trainers weaken one server in a loop for experience until they are stopped (a worker that is
+// started anew by the manager idles between its rounds, most of the time when rounds are short).
+// alive: [{ pid, threads }] still running; trained: the server they weaken; host: the server that
+// trains best now (or null); wanted: threads. Returns { keep, stop, missing (threads to start) }.
+export const trainerPlan = ({ alive, host, trained, wanted }) => {
+  const threads = alive.reduce((sum, t) => sum + t.threads, 0);
+  if (host === null) return { keep: [], stop: alive, missing: 0 };
+  if (alive.length > 0 && (trained !== host || threads > wanted * TRIM)) return { keep: [], stop: alive, missing: Math.max(0, Math.floor(wanted)) };
+  const missing = Math.floor(wanted - threads);
+  return { keep: alive, stop: [], missing: missing >= wanted * TOP_UP && missing >= 1 ? missing : 0 };
+};
+
