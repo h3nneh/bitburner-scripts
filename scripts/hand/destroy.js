@@ -2,7 +2,7 @@
 // records the run, opens the daemon's back door on the terminal, and leaves waiting on the page what
 // follows (the game stops every script when the BitVerse opens): picking the next BitNode of the plan
 // (lib/bitnodes.js) and starting the suite on the new BitNode's terminal. Args: next BitNode (overrides the plan).
-import { nextBitNode, recordRun } from '../lib/bitnodes.js';
+import { finishedRun, nextStop, recordRun } from '../lib/bitnodes.js';
 import { backdoorLine } from '../lib/hands.js';
 import { routes } from '../lib/net.js';
 import { later, page, takePage, typed } from '../lib/screen.js';
@@ -21,7 +21,7 @@ const END_TRIES = 3000; // five real minutes for the BitVerse's intro, the choic
 
 const json = (ns, file, empty) => JSON.parse(ns.read(file) || empty);
 const record = (ns, reset) => {
-  const run = { node: reset.currentNode, level: (reset.ownedSF.get(reset.currentNode) ?? 0) + 1, gameHours: (json(ns, NODE_CLOCK_FILE, 'null')?.minutes ?? 0) / 60, realMinutes: (Date.now() - reset.lastNodeReset) / 60000, marks: json(ns, MARKS_FILE, 'null')?.[reset.lastNodeReset] ?? {} };
+  const run = finishedRun({ reset, minutes: json(ns, NODE_CLOCK_FILE, 'null')?.minutes ?? 0, marks: json(ns, MARKS_FILE, 'null'), now: Date.now() });
   ns.write(RUNS_FILE, JSON.stringify(recordRun(json(ns, RUNS_FILE, '[]'), run, RUNS_KEPT)), 'w');
 };
 
@@ -29,7 +29,8 @@ const record = (ns, reset) => {
 export const main = guarded('hand/destroy.js', async (ns) => {
   if (!ns.serverExists(DAEMON) || ns.getHackingLevel() < ns.getServerRequiredHackingLevel(DAEMON) || !ns.hasRootAccess(DAEMON)) return;
   const reset = ns.getResetInfo();
-  const next = Number(ns.args[0] ?? nextBitNode(reset.ownedSF, reset.currentNode));
+  const planned = nextStop({ owned: reset.ownedSF, current: reset.currentNode, overrides: reset.bitNodeOptions.sourceFileOverrides, request: null });
+  const next = Number(ns.args[0] ?? planned.node); // the page starts every BitNode with all Source-Files: no rehearsal from here
   const route = routes((host) => ns.scan(host))[DAEMON];
   const note = (text) => ns.write(OUT, `${JSON.stringify({ at: Date.now(), next, text })}\n`, 'a');
   if (route === undefined || !(await takePage(ns))) return note('no route or page busy');

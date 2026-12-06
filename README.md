@@ -75,13 +75,23 @@ then plays through the game's page the way a player would click (`lib/caps.js` d
 - Reading the page costs no RAM. `w/call.js` with `lib/remote.js` runs one API function in a
   short-lived script that pays for that function alone.
 
+## Rehearsing an earlier game
+
+The game lets Source-Files be switched off for one BitNode. `data/rehearse.txt` with
+`{ "node": 1, "sf": {} }` makes `act/destroy.js` enter that BitNode next with only the listed
+Source-File levels active (`{}`: none, as in a first game: 8 GB home, no Singularity API) and start
+`boot.js` there. The run is logged as a rehearsal; afterwards the suite returns to BitNode 12.
+`b1tflum3.exe` is written beforehand and stays on home, so `run b1tflum3.exe` on the terminal leaves
+a rehearsal that got stuck.
+
 ## Limits
 
 - By hand there is no company work, no grafting and no donating, and Daedalus is assumed to ask
   for 30 augmentations.
-- The darknet module is on trial (`data/darknet-trial.txt`: `on`, `alternate` or empty): at high
-  time compression its phishers load the game's only thread. `alternate` runs it in every other
-  BitNode so that neighbouring runs compare.
+- The darknet module is switched off (`data/darknet-trial.txt`: `on`, `alternate` or empty). At
+  time compression x100 its load on the game's only thread slows the infiltrations to a fifth
+  (measured: 11 instead of 54 runs in 30 real seconds), and they are where the reputation comes
+  from: the BitNode played with it reached 31 augmentations after 10.2 instead of 2.8 game hours.
 - The corporation runs but is not tuned.
 
 ## Development

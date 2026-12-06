@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ENDLESS, afterDestroying, milestones, nextBitNode, recordRun, runRows, freshNode, trialOn } from './bitnodes.js';
+import { ENDLESS, afterDestroying, finishedRun, milestones, nextBitNode, nextStop, overridesFor, recordRun, runRows, freshNode, trialOn } from './bitnodes.js';
 
 const owned = (levels) => new Map(Object.entries(levels).map(([n, level]) => [Number(n), level]));
 
@@ -62,4 +62,42 @@ test('trialOn: a module on trial runs always, never, or in every other BitNode f
   assert.equal(trialOn('alternate', 44), true); // level 45 is being played: odd levels run with it
   assert.equal(trialOn('alternate', 45), false);
   assert.equal(trialOn('alternate', undefined), true); // the first level
+});
+
+test('overridesFor switches off every Source-File above the levels a rehearsal wants', () => {
+  const have = owned({ 1: 3, 4: 3, 12: 45 });
+  assert.deepEqual([...overridesFor(have)], [[1, 0], [4, 0], [12, 0]]); // a first game: nothing
+  assert.deepEqual([...overridesFor(have, { 1: 1, 4: 3 })], [[1, 1], [12, 0]]); // what is owned at that level stays as it is
+  assert.deepEqual([...overridesFor(have, { 5: 1 })], [[1, 0], [4, 0], [12, 0]]); // a level that is not owned cannot be played
+});
+
+test('nextStop: the plan, a rehearsal that was asked for, and the way back from one', () => {
+  const have = owned({ 1: 3, 4: 3, 5: 3, 2: 3, 10: 3, 3: 3, 9: 3, 13: 3, 7: 3, 6: 3, 8: 3, 14: 3, 11: 3, 15: 3, 12: 44 });
+  const none = new Map();
+  assert.deepEqual(nextStop({ owned: have, current: 12, overrides: none, request: null }), { node: ENDLESS, overrides: none, rehearsal: null, intelligence: null });
+  const asked = nextStop({ owned: have, current: 12, overrides: none, request: { node: 1, sf: {} } });
+  assert.equal(asked.node, 1);
+  assert.equal(asked.overrides.size, 15);
+  assert.equal(asked.overrides.get(12), 0); // the level this destruction gives is switched off too
+  assert.deepEqual(asked.rehearsal, {});
+  assert.equal(asked.intelligence, 1); // a first game has none; the game takes no less than 1
+  assert.equal(nextStop({ owned: have, current: 12, overrides: none, request: { node: 4, sf: { 1: 1, 5: 1 } } }).intelligence, null);
+  // Inside a rehearsal the active levels are not the owned ones: no plan, no further rehearsal, back to the endless BitNode.
+  const inside = nextStop({ owned: new Map(), current: 1, overrides: asked.overrides, request: { node: 4, sf: { 1: 1 } } });
+  assert.deepEqual(inside, { node: ENDLESS, overrides: none, rehearsal: null, intelligence: null });
+});
+
+test('runRows names a rehearsal', () => {
+  const rows = runRows([{ node: 1, level: 1, gameHours: 80, realMinutes: 50, rehearsal: {} }]);
+  assert.match(rows[0][1], /rehearsal/);
+});
+
+test('finishedRun: the log entry of a BitNode, a rehearsal marked as one', () => {
+  const reset = { currentNode: 12, lastNodeReset: 1000, ownedSF: owned({ 12: 44 }), bitNodeOptions: { sourceFileOverrides: new Map() } };
+  assert.deepEqual(finishedRun({ reset, minutes: 120, marks: { 1000: { daedalus: 1.5 } }, now: 61000 }), { node: 12, level: 45, gameHours: 2, realMinutes: 1, marks: { daedalus: 1.5 } });
+  const bare = { currentNode: 1, lastNodeReset: 1000, ownedSF: owned({ 4: 1 }), bitNodeOptions: { sourceFileOverrides: owned({ 1: 0, 4: 1, 12: 0 }) } };
+  const run = finishedRun({ reset: bare, minutes: 600, marks: null, now: 61000 });
+  assert.deepEqual(run.rehearsal, { 4: 1 }); // the levels it was played with
+  assert.equal(run.distorted, true); // says nothing about the BitNode as it is played otherwise
+  assert.deepEqual(run.marks, {});
 });
