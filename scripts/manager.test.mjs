@@ -193,7 +193,7 @@ test('tick charges the listed Stanek fragments in turn with idle threads', () =>
   const alive = ns.isRunning;
   ns.isRunning = (pid) => pid < 900 && alive(pid);
   const second = tick(ns, first, 2000);
-  assert.deepEqual(ns.calls.charge.at(-1).slice(3), [3, 1]);
+  assert.deepEqual(ns.calls.charge.at(-1).slice(3), [3, 1, 8]); // root of the fragment and the charges per start
   assert.equal(second.turn, 2);
 });
 
