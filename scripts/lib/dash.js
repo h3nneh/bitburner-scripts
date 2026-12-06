@@ -86,10 +86,6 @@ export const covers = (list) => list.some((card) => card.name === 'infil' && !ca
 // The dashboard over the whole game window, beside the overview panel (which stays on top of the page).
 export const coverBox = ([width, height], overviewWidth, [minWidth, minHeight]) => ({ x: 0, y: 0, width: Math.max(minWidth, width - overviewWidth), height: Math.max(minHeight, height) });
 
-// Height of the spare row of the overview panel that makes the panel as tall as the window, so that
-// it hides the page below it.
-export const stretch = ({ windowHeight, panelHeight, rowHeight }) => Math.max(0, windowHeight - (panelHeight - rowHeight));
-
 // History for the sparklines: the newest `limit` values.
 export const sample = (history, value, limit) => [...history, value].slice(-limit);
 

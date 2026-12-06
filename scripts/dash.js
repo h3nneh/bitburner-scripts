@@ -2,7 +2,7 @@
 // BitNode, the steps to its end, the key figures and the finished runs; below a strip with one dot per
 // script and one tile per module (status files), drawn as bars and figures instead of text.
 // Start: `run dash.js`.
-import { cards, coverBox, covers, fraction, record, short, stretch, tailBox } from './lib/dash.js';
+import { cards, coverBox, covers, fraction, record, short, tailBox } from './lib/dash.js';
 import { tracked, want } from './lib/dashblocks.js';
 import { GAP, ROW, TILE_INNER, columnsOf, el } from './lib/dashdraw.js';
 import { HERO, hero, strip } from './lib/dashhead.js';
@@ -136,22 +136,18 @@ const render = (ns, { zoom, inner }, { all, views, lines, columns }) => {
 
 const page = () => globalThis['doc' + 'ument'];
 
-// The spare row of the game's overview panel and the panel itself, or null while it is not shown.
-const overview = () => {
-  const row = page().getElementById(OVERVIEW_ROW)?.parentElement ?? null;
-  const panel = row?.closest('.MuiPaper-root') ?? null;
-  return panel === null ? null : { row, panel };
-};
+// The game's overview panel (found through the spare row it offers to scripts), or null while it is not shown.
+const overview = () => page().getElementById(OVERVIEW_ROW)?.closest('.react-draggable') ?? null;
 
-// While the dashboard covers the page, the overview panel is stretched to the height of the window,
-// so that nothing of the page shows below it. The panel belongs to the game: this changes its style.
-const fit = (ns, cover) => {
-  const found = overview();
-  if (found === null) return 0;
-  const rowHeight = found.row.getBoundingClientRect().height;
-  const wanted = cover ? stretch({ windowHeight: ns.ui.windowSize()[1], panelHeight: found.panel.getBoundingClientRect().height, rowHeight }) : 0;
-  if (Math.abs(wanted - rowHeight) > 1 || (!cover && found.row.style.height !== '')) found.row.style.height = cover ? `${wanted}px` : '';
-  return found.panel.getBoundingClientRect().width;
+// While the dashboard covers the page, the overview panel gets the height of the window, so that
+// nothing of the page shows below it. A fixed style rule: measuring the panel would chase the
+// animation with which the game changes its height. The panel belongs to the game.
+const fit = (cover) => {
+  const panel = overview();
+  if (panel === null) return 0;
+  const wanted = cover ? '100vh' : '';
+  if (panel.style.minHeight !== wanted) panel.style.minHeight = wanted;
+  return panel.getBoundingClientRect().width;
 };
 
 // The game hides all log windows on the infiltration page; with the infiltration bot at work the
@@ -170,7 +166,7 @@ const pin = () => {
 // The place for the dashboard: the game window without the sidebar (measured), overview and terminal
 // input; or, while it covers the page, everything beside the overview panel.
 const place = (ns, cover) => {
-  const overviewWidth = fit(ns, cover);
+  const overviewWidth = fit(cover);
   if (cover) return coverBox(ns.ui.windowSize(), overviewWidth, MIN_SIZE);
   const sidebar = page().querySelector(SIDEBAR)?.getBoundingClientRect().width;
   return tailBox(ns.ui.windowSize(), { ...MARGIN, left: Math.round(sidebar ?? MARGIN.left) + 2 }, MIN_SIZE);
@@ -202,7 +198,7 @@ export const main = guarded('dash.js', async (ns) => {
   ns.disableLog('ALL');
   ns.ui.openTail();
   ns.atExit(() => {
-    fit(ns, false);
+    fit(false);
     ns.ui.closeTail();
   });
   ns.ui.setTailTitle(TITLE);

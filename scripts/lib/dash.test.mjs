@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { amount, cards, coverBox, covers, fraction, record, sample, short, span, stretch, tailBox, tidy, tone, trend } from './dash.js';
+import { amount, cards, coverBox, covers, fraction, record, sample, short, span, tailBox, tidy, tone, trend } from './dash.js';
 
 test('cards orders known modules first, marks stale ones and skips broken files', () => {
   const files = {
@@ -113,10 +113,4 @@ test('covers hides the page of the game only while the infiltration bot is at wo
 test('coverBox fills the game window beside the overview panel', () => {
   assert.deepEqual(coverBox([2560, 1297], 218, [600, 400]), { x: 0, y: 0, width: 2342, height: 1297 });
   assert.deepEqual(coverBox([700, 300], 218, [600, 400]), { x: 0, y: 0, width: 600, height: 400 });
-});
-
-test('stretch gives the row that makes the overview panel as tall as the window', () => {
-  assert.equal(stretch({ windowHeight: 1297, panelHeight: 479, rowHeight: 0 }), 818);
-  assert.equal(stretch({ windowHeight: 1297, panelHeight: 1297, rowHeight: 818 }), 818);
-  assert.equal(stretch({ windowHeight: 400, panelHeight: 479, rowHeight: 0 }), 0);
 });
