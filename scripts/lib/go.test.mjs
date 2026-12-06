@@ -1,61 +1,43 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chainAt, chooseMove, pickOpponent, place, regionOwner } from './go.js';
+import { MATCH, coords, decide, pickMatch, secondMove, shouldCheat } from './go.js';
 
-// Boards are written as rows for readability and turned into the game's column strings.
-const board = (...rows) => Array.from({ length: rows[0].length }, (_, x) => rows.map((row) => row[x]).join(''));
-const all = (b) => b.map((column) => [...column].map((point) => point === '.'));
+const flat = (...rows) => Array.from({ length: rows.length }, (_, x) => rows.map((row) => row[x]).join('')).join('');
 
-test('chainAt collects a chain and its liberties', () => {
-  const b = board('XX.', 'O..', '...');
-  const chain = chainAt(b, 0, 0);
-  assert.equal(chain.stones.length, 2);
-  assert.equal(chain.liberties.length, 2);
-  assert.equal(chainAt(b, 0, 1).liberties.length, 2);
+test('decide ends a won game when the opponent has passed', () => {
+  const cells = flat('.X.O.', '.X.O.', '.X.O.', '.X.O.', '.X.O.');
+  const ranking = [{ at: 0, value: 0.9 }];
+  assert.deepEqual(decide({ cells, komi: -1, opponentPassed: true, ranking }), { type: 'pass' });
+  assert.deepEqual(decide({ cells, komi: -1, opponentPassed: false, ranking }), { type: 'move', at: 0 });
 });
 
-test('place removes captured chains', () => {
-  const b = board('XO.', '...', '...');
-  const after = place(b, 0, 1, 'O');
-  assert.equal(after[0][0], '.');
-  assert.equal(after[0][1], 'O');
+test('decide keeps playing a lost game unless it is hopeless', () => {
+  const cells = flat('.X.O.', '.X.O.', '.X.O.', '.X.O.', '.X.O.');
+  assert.deepEqual(decide({ cells, komi: 7.5, opponentPassed: true, ranking: [{ at: 3, value: 0.4 }] }), { type: 'move', at: 3 });
+  assert.deepEqual(decide({ cells, komi: 7.5, opponentPassed: true, ranking: [{ at: 3, value: 0.01 }] }), { type: 'pass' });
+  assert.deepEqual(decide({ cells, komi: 7.5, opponentPassed: false, ranking: [] }), { type: 'pass' });
 });
 
-test('regionOwner tells own territory from contested points', () => {
-  const b = board('.X.', 'XX.', '..O');
-  assert.equal(regionOwner(b, 0, 0), 'X');
-  assert.equal(regionOwner(b, 2, 0), 'both');
-  assert.equal(regionOwner(board('...', '...', '...'), 1, 1), 'none');
+test('shouldCheat wants a fair first chance and a good later one', () => {
+  assert.equal(shouldCheat(0.65, 0), true);
+  assert.equal(shouldCheat(0.5, 0), false);
+  assert.equal(shouldCheat(0.7, 1), false);
+  assert.equal(shouldCheat(0.85, 3), true);
 });
 
-test('chooseMove captures a chain in atari', () => {
-  const b = board('XO.', 'XX.', '...');
-  assert.deepEqual(chooseMove(b, all(b)), [2, 0]);
+test('coords turns a point index into x and y', () => {
+  assert.deepEqual(coords(7, 5), [1, 2]);
 });
 
-test('chooseMove saves an own chain in atari', () => {
-  const b = board('OX..', 'OO..', '....', '....');
-  const move = chooseMove(b, all(b));
-  assert.deepEqual(move, [2, 0]);
+test('pickMatch takes a valid override, else the 5x5 Illuminati board', () => {
+  assert.deepEqual(pickMatch(null), MATCH);
+  assert.deepEqual(pickMatch({ opponent: 'Daedalus', size: 7 }), { opponent: 'Daedalus', size: 7, cheats: true });
+  assert.deepEqual(pickMatch({ opponent: 'Daedalus', size: 6 }), MATCH);
+  assert.deepEqual(pickMatch({ cheats: false }), { ...MATCH, cheats: false });
 });
 
-test('chooseMove does not fill its own eye and passes when nothing is contested', () => {
-  const b = board('.XO', 'XXO', 'OOO');
-  assert.equal(chooseMove(b, all(b)), null);
-});
-
-test('chooseMove avoids self-atari and respects the valid moves', () => {
-  const b = board('.O.', 'O..', '...');
-  const move = chooseMove(b, all(b));
-  assert.notDeepEqual(move, [0, 0]);
-  const none = b.map((column) => [...column].map(() => false));
-  assert.equal(chooseMove(b, none), null);
-});
-
-test('pickOpponent takes the most valuable opponent that is still being beaten', () => {
-  assert.equal(pickOpponent({}), 'Illuminati');
-  const stats = { Illuminati: { wins: 0, losses: 4 }, Daedalus: { wins: 1, losses: 5 }, 'The Black Hand': { wins: 3, losses: 2 } };
-  assert.equal(pickOpponent(stats), 'The Black Hand');
-  const lost = Object.fromEntries(['Illuminati', 'Daedalus', 'The Black Hand', 'Tetrads', 'Slum Snakes', 'Netburners'].map((name) => [name, { wins: 0, losses: 9 }]));
-  assert.equal(pickOpponent(lost), 'Netburners');
+test('secondMove skips points that only the first move emptied', () => {
+  const cells = 'XO.......';
+  assert.deepEqual(secondMove(cells, [{ at: 1 }, { at: 4 }]), { at: 4 });
+  assert.equal(secondMove(cells, [{ at: 0 }]), undefined);
 });
