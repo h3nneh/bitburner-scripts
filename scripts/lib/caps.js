@@ -31,6 +31,7 @@ export const lacking = (needs, caps) => needs.filter((name) => !caps[name]).map(
 export const HANDS_FILE = 'data/hands.txt'; // not empty: a rehearsal of playing without the Singularity API
 // caps: capabilities(); rehearsal: the text of HANDS_FILE. True when the suite plays through the page.
 export const byHand = (caps, rehearsal) => caps.singularity === false || rehearsal !== '';
-// The capabilities the suite plays with: a rehearsal leaves the Singularity API unused.
-export const played = (caps, rehearsal) => (rehearsal === '' ? caps : { ...caps, singularity: false });
+// The capabilities the suite plays with: a rehearsal leaves the Singularity API unused; `hands` says
+// that the page-based actions take over.
+export const played = (caps, rehearsal) => ({ ...caps, singularity: caps.singularity && rehearsal === '', hands: byHand(caps, rehearsal) });
 

@@ -1,14 +1,12 @@
 // One-shot: buys augmentations when a worthwhile batch is affordable and then installs them.
 import { GOVERNOR_GAIN, NFG, RED_PILL, STAT_WEIGHTS, available, detours, statDetour, gameClock, governorLevels, hackingGain, installState, MIN_GAIN, PENDING_GAIN, pendingAugs, savesFor, waitsForGraft, planPurchases, priceStep, shouldInstall, statGain, stocksClear, worth } from '../lib/augs.js';
 import { chooseTarget } from '../lib/infil.js';
-import { HANDS_FILE } from '../lib/caps.js';
 import { NO_WORK } from '../lib/work.js';
 import { multRows } from '../lib/planrows.js';
 import { statusFile, statusText } from '../lib/status.js';
 import { guarded } from '../lib/guard.js';
 
 const RESTART = 'main.js';
-const HAND_AUGS = 'hand/augs.js';
 const STOCKS = 'stocks.js';
 const FLAG = 'data/liquidate.txt'; // 'sell' asks the stock daemon to sell everything, it answers 'done'
 const VALUE_FILE = 'data/stocks-value.txt'; // value of the open stock positions, from stocks.js
@@ -121,7 +119,6 @@ export const main = guarded('act/augs.js', async (ns) => {
   const bought = names.map((name) => offers.find((o) => o.name === name)?.mults ?? {});
   ns.write(statusFile('mults'), statusText(multRows({ mults: ns.getPlayer().mults, batch: bought, levels: batch.levels, cost: plan.reduce((sum, p) => sum + p.cost, 0) }), Date.now()), 'w');
   if (!go || waitsForGraft({ names, grafting: sing.getCurrentWork()?.type === 'GRAFTING' }) || !stocksSold(ns)) return;
-  if (ns.read(HANDS_FILE) !== '') return void ns.run(HAND_AUGS, 1, JSON.stringify(plan.map((p) => [p.faction, p.name])), RESTART, richest(ns, factions) ?? ''); // it leaves at once while another script has the page
   plan.forEach((p) => sing.purchaseAugmentation(p.faction, p.name));
   spendRest(ns, factions);
   sing.installAugmentations(RESTART);

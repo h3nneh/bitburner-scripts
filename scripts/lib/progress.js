@@ -38,3 +38,10 @@ export const cityToVisit = ({ money, joined, wanted, city, hacking }) => {
   if (!tdh || TIAN_DI_HUI.cities.includes(city) || money < TIAN_DI_HUI.money + TRAVEL_COST) return null;
   return TIAN_DI_HUI.cities[0];
 };
+
+// What the darkweb asks (DarkWeb/DarkWebItems in the game), for playing without the Singularity API.
+export const PROGRAM_PRICES = { 'BruteSSH.exe': 500e3, 'FTPCrack.exe': 1.5e6, 'relaySMTP.exe': 5e6, 'HTTPWorm.exe': 30e6, 'SQLInject.exe': 250e6, 'Formulas.exe': 5e9 };
+// The price of doubling home RAM from `ram` GB (the game's getUpgradeHomeRamCost); mult: the
+// BitNode's HomeComputerRamCost.
+export const homeRamCost = (ram, mult = 1) => ram * 32000 * 1.58 ** Math.log2(ram) * mult;
+

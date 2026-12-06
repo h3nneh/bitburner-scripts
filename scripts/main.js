@@ -1,7 +1,7 @@
 // Entry point: keeps the daemons running and runs the one-shot actions in turn. Start: `run main.js`.
 import { gameClock } from './lib/augs.js';
 import { markText, milestones, runRows, freshNode } from './lib/bitnodes.js';
-import { capabilities, lacking } from './lib/caps.js';
+import { HANDS_FILE, capabilities, lacking, played } from './lib/caps.js';
 import { corpVerdict } from './lib/corp.js';
 import { statusFile, statusText } from './lib/status.js';
 import { ERRORS_FILE, errorLog, guarded, recent } from './lib/guard.js';
@@ -35,10 +35,13 @@ const ACTIONS = [
   'act/hacknet.js',
   'act/contracts.js',
   'act/augs.js',
+  'hand/turn.js',
   'act/destroy.js',
 ];
 // What a script cannot run without (see lib/caps.js); scripts not listed run everywhere.
 const SINGULARITY = ['singularity'];
+const HAND_TURN = 'hand/turn.js'; // does through the game's page what the Singularity actions do; runs only without them
+const DESTROY = 'act/destroy.js'; // has no page-based stand-in yet: a rehearsal by hand keeps it
 const NEEDS = {
   'bladeburner.js': ['bladeburner'],
   'corp.js': ['corporation'],
@@ -74,7 +77,8 @@ const RESTART_FILE = 'data/restart.txt'; // JSON list of scripts to restart afte
 
 // 'needs SF4' and the like when the BitNode does not offer what the script uses, otherwise null.
 const blocked = (script, caps) => {
-  const need = lacking(NEEDS[script] ?? [], caps);
+  if (script === HAND_TURN) return caps.hands ? null : 'not needed';
+  const need = lacking(NEEDS[script] ?? [], script === DESTROY ? { ...caps, singularity: caps.api } : caps);
   return need.length > 0 ? `needs ${need.join(', ')}` : null;
 };
 
@@ -159,7 +163,8 @@ export async function main(ns) {
   ns.ls('home', STATUS_DIR).forEach((file) => ns.rm(file)); // cards of modules that do not run (yet) would only mislead
   const reset = ns.getResetInfo();
   if (freshNode(reset)) ns.write(CHARGE_FILE, '[]', 'w'); // the fragments of the last BitNode are gone
-  const caps = capabilities(reset);
+  const real = capabilities(reset);
+  const caps = { ...played(real, ns.read(HANDS_FILE)), api: real.singularity }; // api: the Singularity API is there, played or not
   ns.write(CAPS_FILE, JSON.stringify(caps), 'w');
   // A corporation that cannot pay back within the BitNode only costs RAM and holds back cash (lib/corp.js).
   const corp = corpVerdict({ node: reset.currentNode, runs: JSON.parse(ns.read(RUNS_FILE) || '[]') });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cityToVisit, invitesToAccept, nextPurchase, worthIt } from './progress.js';
+import { PROGRAM_PRICES, PROGRAMS, cityToVisit, homeRamCost, invitesToAccept, nextPurchase, worthIt } from './progress.js';
 
 const costOf = (name) => ({ 'BruteSSH.exe': 5e5, 'FTPCrack.exe': 1.5e6 })[name] ?? 1e9;
 
@@ -39,4 +39,12 @@ test('cityToVisit picks a city whose faction is wanted, affordable and compatibl
   assert.equal(cityToVisit({ ...base, wanted: ['Aevum'], city: 'Aevum' }), null);
   assert.equal(cityToVisit({ ...base, wanted: ['Tian Di Hui'], money: 2e6 }), 'Chongqing');
   assert.equal(cityToVisit({ ...base, wanted: ['Tian Di Hui'], city: 'Ishima' }), null);
+});
+
+test('the darkweb prices and the price of home RAM are known without asking the game', () => {
+  assert.ok(PROGRAMS.every((name) => PROGRAM_PRICES[name] > 0));
+  assert.equal(PROGRAM_PRICES['SQLInject.exe'], 250e6);
+  assert.equal(Math.round(homeRamCost(8) / 1e3), 1010); // 8 GB -> 16 GB: about a million
+  assert.ok(Math.abs(homeRamCost(1024) / 3.18e9 - 1) < 0.02);
+  assert.equal(homeRamCost(8, 2), 2 * homeRamCost(8));
 });

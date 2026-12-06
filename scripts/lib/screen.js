@@ -2,7 +2,7 @@
 // real one and the waiting. Page access through globalThis costs no RAM.
 import { BOOST_KEY } from './boost.js';
 import { free } from './hands.js';
-import { buttonWith, cityLetter, enter, menuItem, place, press, rowButton, wayOut } from './ui.js';
+import { buttonWith, cityLetter, enter, fill, linesAfter, menuItem, place, press, rowButton, submit, wayOut } from './ui.js';
 
 const DRAW_MS = 20; // real time between two looks at the page
 const POLL_MS = 200; // game time
@@ -30,6 +30,7 @@ const TARGETS = {
   row: ([name, label]) => rowButton(page(), name, label),
   button: ([start]) => buttonWith(page(), start),
   maybe: ([start]) => buttonWith(page(), start),
+  either: (starts) => starts.map((start) => buttonWith(page(), start)).find((button) => button !== undefined),
   place: ([name]) => place(page(), name),
   city: ([name]) => cityLetter(page(), name),
 };
@@ -71,6 +72,23 @@ export const leave = async () => {
   const out = wayOut(page());
   if (out !== undefined) press(out);
   return (await until(() => menuItem(page(), 'Terminal'))) !== null;
+};
+
+// Gives the page back before the script ends, e.g. to hand it to a script started next.
+export const releasePage = (ns) => ns.write(UI_FILE, '', 'w');
+
+const TYPED_MS = 1000; // game time between two looks at the terminal
+const TYPED_LOOKS = 600; // ten game minutes, e.g. for a back door
+// Types one line into the terminal and waits in game time until `finished(lines it printed)`; false
+// when the terminal did not follow.
+export const typed = async (ns, line, finished = (lines) => lines.length > 0) => {
+  menuItem(page(), 'Terminal')?.click();
+  if ((await until(() => fill(page(), line))) === null || (await until(() => submit(page(), line))) === null) return false;
+  for (let i = 0; i < TYPED_LOOKS; i += 1) {
+    if (finished(linesAfter(page(), line) ?? [])) return true;
+    await ns.sleep(TYPED_MS);
+  }
+  return false;
 };
 
 const LATER_MS = 100; // real time

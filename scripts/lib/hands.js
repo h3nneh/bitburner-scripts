@@ -4,11 +4,13 @@
 //   ['row', name, label]  the button `label` next to the text `name`
 //   ['button', start]     a button whose text starts with `start`
 //   ['maybe', start]      the same, but its absence is no failure (a confirmation that can be switched off)
+//   ['either', ...starts] the first of these buttons that is there
 //   ['place', name]       a location on the city map
 //   ['city', name]        a city on the world map
 
 const VENDOR = 'Alpha Enterprises'; // sells the Tor router and the upgrades of the home server
 const UNFOCUS = 'Do something else simultaneously';
+const WORK_KINDS = ['Hacking Contracts', 'Field Work', 'Security Work']; // what a faction offers, the best first
 
 const VENDOR_CITY = 'Sector-12';
 const CASINO = 'Iker Molina Casino';
@@ -21,7 +23,7 @@ const vendor = (from, button) => [...visit(from, VENDOR_CITY, VENDOR), ['button'
 // Each action: (from, ...args) -> steps; from is the city the player is in.
 export const ACTIONS = {
   join: (from, faction) => [['menu', 'Factions'], ['row', faction, 'Join!']],
-  work: (from, faction, kind = 'Hacking Contracts') => [['menu', 'Factions'], ['row', faction, 'Details'], ['button', kind], ['maybe', UNFOCUS]],
+  work: (from, faction, kind) => [['menu', 'Factions'], ['row', faction, 'Details'], kind === undefined ? ['either', ...WORK_KINDS] : ['button', kind], ['maybe', UNFOCUS]],
   buy: (from, faction, augmentation) => [['menu', 'Factions'], ['row', faction, 'Augments'], ['row', augmentation, 'Buy'], ['maybe', 'Purchase']],
   install: () => [['menu', 'Augmentations'], ['button', 'Install Augmentations'], ['button', 'Confirm']],
   travel: (from, city) => (from === city ? [] : trip(city)),

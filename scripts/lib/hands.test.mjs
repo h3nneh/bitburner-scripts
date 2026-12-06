@@ -18,7 +18,7 @@ const button = (text, more = {}) => node('button', text, [], { __reactProps$a: {
 
 test('stepsFor lists what a player would click for each action', () => {
   assert.deepEqual(stepsFor('join', ['NiteSec']), [['menu', 'Factions'], ['row', 'NiteSec', 'Join!']]);
-  assert.deepEqual(stepsFor('work', ['NiteSec']), [['menu', 'Factions'], ['row', 'NiteSec', 'Details'], ['button', 'Hacking Contracts'], ['maybe', 'Do something else simultaneously']]);
+  assert.deepEqual(stepsFor('work', ['NiteSec']), [['menu', 'Factions'], ['row', 'NiteSec', 'Details'], ['either', 'Hacking Contracts', 'Field Work', 'Security Work'], ['maybe', 'Do something else simultaneously']]);
   assert.deepEqual(stepsFor('work', ['Tetrads', 'Field Work']).at(2), ['button', 'Field Work']);
   assert.deepEqual(stepsFor('buy', ['NiteSec', 'Neural-Retention Enhancement']), [['menu', 'Factions'], ['row', 'NiteSec', 'Augments'], ['row', 'Neural-Retention Enhancement', 'Buy'], ['maybe', 'Purchase']]);
   assert.deepEqual(stepsFor('install', []), [['menu', 'Augmentations'], ['button', 'Install Augmentations'], ['button', 'Confirm']]);
@@ -88,4 +88,9 @@ test('a crime is started at the slums of whatever city, then left running in the
 test('visit goes to a location of a city, with a trip when the player is elsewhere', () => {
   assert.deepEqual(stepsFor('visit', ['Aevum', 'ECorp'], 'Aevum'), [['menu', 'City'], ['place', 'ECorp']]);
   assert.deepEqual(stepsFor('visit', ['Volhaven', 'OmniTek Incorporated'], 'Aevum'), [['menu', 'Travel'], ['city', 'Volhaven'], ['maybe', 'Travel'], ['menu', 'City'], ['place', 'OmniTek Incorporated']]);
+});
+
+test('faction work takes the first kind of work the faction offers unless one is named', () => {
+  assert.deepEqual(stepsFor('work', ['NiteSec'], 'Aevum')[2], ['either', 'Hacking Contracts', 'Field Work', 'Security Work']);
+  assert.deepEqual(stepsFor('work', ['Tetrads', 'Field Work'], 'Aevum')[2], ['button', 'Field Work']);
 });
