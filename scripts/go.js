@@ -6,6 +6,7 @@ import { GO_LOG_FILE, addGame, readLog, summarize } from './lib/golog.js';
 import { statusFile, statusText } from './lib/status.js';
 import { guarded } from './lib/guard.js';
 
+const INSTALL_FILE = 'data/install.txt'; // 'hold' while the run earns Daedalus reputation, from act/augs.js
 const FORCE_FILE = 'data/go-force.txt'; // dev: { opponent, size, cheats } instead of the default
 const SEARCH_MS = 6; // real ms of search per move (blocks the page; 12 ms won no more games)
 const RECENT = 50; // games of the log behind the pace and win rate rows
@@ -99,7 +100,7 @@ export const main = guarded('go.js', async (ns) => {
   ns.disableLog('ALL');
   let log = readLog(ns.read(GO_LOG_FILE));
   for (let games = 0; ; games += 1) {
-    const match = pickMatch(readForce(ns));
+    const match = pickMatch(readForce(ns), ns.read(INSTALL_FILE));
     const fresh = ns.go.getCurrentPlayer() === 'None';
     if (fresh) ns.go.resetBoardState(match.opponent, match.size);
     report(ns, match, games, log);

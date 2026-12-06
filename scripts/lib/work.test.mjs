@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chooseByWorth, chooseFaction, missingRep, nextRep, worthPerRep, worthWorking } from './work.js';
+import { chooseByWorth, chooseFaction, missingRep, nextRep, trainingTask, worthPerRep, worthWorking } from './work.js';
 
 const faction = (name, rep, goals) => ({ name, rep, goals });
 
@@ -70,4 +70,23 @@ test('chooseByWorth falls back to the cheapest next augmentation when nothing ha
   const factions = [{ name: 'deep', rep: 0, goals: [500, 9000] }, { name: 'quick', rep: 0, goals: [100, 90000] }];
   assert.equal(chooseByWorth(factions).name, 'quick');
   assert.equal(chooseByWorth([]), null);
+});
+
+const stat = (name, skill, exp, over = {}) => ({ name, short: name.slice(0, 3), skill, exp, expMult: 1, ...over });
+
+test('trainingTask trains the weakest stat until their sum opens the wanted target', () => {
+  // Level = M·(32·ln(exp + 534.6) − 200) with M = 3 here: 0 exp is level 3, 10 000 exp is about 291.
+  const fresh = ['strength', 'defense', 'dexterity', 'agility', 'charisma'].map((name) => stat(name, 3, 0));
+  assert.deepEqual(trainingTask({ stats: fresh, goal: 1000, rate: 10, limit: 36000 }), { stat: 'str', name: 'strength' });
+  const mixed = [stat('strength', 291, 10000), stat('defense', 3, 0), stat('charisma', 150, 900)];
+  assert.deepEqual(trainingTask({ stats: mixed, goal: 600, rate: 10, limit: 36000 }), { stat: 'def', name: 'defense' });
+  assert.equal(trainingTask({ stats: mixed, goal: 400, rate: 10, limit: 36000 }), null);
+});
+
+test('trainingTask gives up when the goal is out of reach in the time allowed', () => {
+  const fresh = ['strength', 'defense'].map((name) => stat(name, 3, 0));
+  assert.equal(trainingTask({ stats: fresh, goal: 400, rate: 10, limit: 60 }), null);
+  assert.notEqual(trainingTask({ stats: fresh, goal: 400, rate: 10, limit: 36000 }), null);
+  // A higher experience multiplier shortens it.
+  assert.notEqual(trainingTask({ stats: fresh.map((s) => ({ ...s, expMult: 100 })), goal: 400, rate: 10, limit: 60 }), null);
 });

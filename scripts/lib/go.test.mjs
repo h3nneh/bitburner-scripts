@@ -41,3 +41,12 @@ test('secondMove skips points that only the first move emptied', () => {
   assert.deepEqual(secondMove(cells, [{ at: 1 }, { at: 4 }]), { at: 4 });
   assert.equal(secondMove(cells, [{ at: 0 }]), undefined);
 });
+
+test('pickMatch plays Daedalus while the run earns its reputation', () => {
+  // Every second win in a row against a faction we are a member of adds favor (worth 2000
+  // reputation), and its bonus raises the reputation of faction work.
+  assert.deepEqual(pickMatch(null, 'hold'), { ...MATCH, opponent: 'Daedalus' });
+  assert.deepEqual(pickMatch(null, 'pending'), MATCH);
+  assert.deepEqual(pickMatch(null, ''), MATCH);
+  assert.deepEqual(pickMatch({ opponent: 'Tetrads', size: 7 }, 'hold'), { opponent: 'Tetrads', size: 7, cheats: true });
+});

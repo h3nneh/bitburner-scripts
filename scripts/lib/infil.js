@@ -96,6 +96,20 @@ export const chooseTarget = ({ stats, intelligence, city, canTravel, overhead = 
   return rated.reduce((best, option) => (best === null || option.rate > best.rate ? option : best), null);
 };
 
+// The stat sum from which a company of this security lets the player in.
+const statsFor = (security, intelligence) => Math.ceil(Math.max(0, (security - TOO_SECURE - intelligence / 1600) * 250) ** (1 / 0.9)) + 1;
+const TIER_GAIN = 1.2;
+
+// The nearest stat sum above `stats` at which the best target pays at least a fifth more than now:
+// { name, stats, rate } or null. What training the player's stats would buy.
+export const nextTier = ({ stats, intelligence }) => {
+  const best = (sum) => chooseTarget({ stats: sum, intelligence, city: '', canTravel: true });
+  const now = best(stats)?.rate ?? 0;
+  const steps = [...new Set(LOCATIONS.map(([, , , security]) => statsFor(security, intelligence)))].filter((sum) => sum > stats).toSorted((a, b) => a - b);
+  const reached = steps.map((sum) => ({ sum, target: best(sum) })).find(({ target }) => target !== null && target.rate >= now * TIER_GAIN && target.rate > 0);
+  return reached === undefined ? null : { name: reached.target.name, stats: reached.sum, rate: reached.target.rate };
+};
+
 // The overhead after a run of `levels` floors that took `seconds`: follows the measurements slowly,
 // because a single run is short or long by the luck of its minigames.
 export const overheadAfter = ({ overhead, seconds, levels }) => Math.max(0, overhead + (seconds - levels * FLOOR_SECONDS - overhead) * OVERHEAD_WEIGHT);

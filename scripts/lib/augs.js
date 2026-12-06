@@ -8,8 +8,10 @@ export const HARMONIZER = 'SoA - phyzical WKS harmonizer';
 const SOA_PREFIX = 'SoA - ';
 const PRICE_STEP = 1.9;
 const MIN_VALUE = 1e-6; // so that worthless ones are still ranked by price // each purchase multiplies all later prices
-const YOUNG = 0.5; // share of the favor Daedalus needs below which its reputation is given up for a batch
-const BATCH = 6; // install as soon as this many are queued
+const BATCH = 6; // install as soon as this many are queued, while their number counts
+export const MIN_GAIN = 0.18; // gain of a batch that pays for an install: a fifth more hacking multiplier (measured installs: +2 % cost 1.5 h, +25 to +52 % paid)
+const PATIENCE = 120; // game minutes after which half the gain is enough
+const GOVERNOR_MAX = 200;
 // Or fewer after a long while (game minutes): an install costs the money and the cloud servers.
 const SLOW = [{ count: 3, minutes: 600 }, { count: 1, minutes: 3000 }];
 
@@ -65,18 +67,31 @@ export const planPurchases = (offers, owned, money, step = PRICE_STEP) => {
 
 // An install wipes the Daedalus reputation, so with Daedalus joined it only pays once the favor it
 // leaves behind allows donations (they buy the red pill at once after the next invitation).
-// Little is lost yet: favor grows with the logarithm of the reputation, half of it is a sixth of the way.
-const young = (d) => d.favor < d.favorNeeded && d.favor + d.favorGain < d.favorNeeded * YOUNG;
 const unlocksDonations = (d) => d.favor < d.favorNeeded && d.favor + d.favorGain >= d.favorNeeded;
+
+// What an augmentation adds to the hacking multiplier, as a logarithm (they multiply).
+export const hackingGain = (stats) => Math.log(stats.hacking ?? 1);
+export const GOVERNOR_GAIN = Math.log(1.01); // one NeuroFlux level raises every multiplier by 1 %
+const GOVERNOR_STEP = 1.14; // price and reputation requirement per level
+
+// NeuroFlux levels that `money` and the faction's `rep` allow, from the current price and requirement.
+export const governorLevels = ({ price, repReq, rep, money, step = PRICE_STEP, levels = 0 }) =>
+  price > money || repReq > rep || levels >= GOVERNOR_MAX ? levels : governorLevels({ price: price * GOVERNOR_STEP * step, repReq: repReq * GOVERNOR_STEP, rep, money: money - price, step, levels: levels + 1 });
 
 // names: augmentations queued or about to be bought; minutes since the last install;
 // daedalus: { joined, favor, favorGain, favorNeeded } or undefined;
-// installed / required: augmentations installed and the number Daedalus asks for.
-export const shouldInstall = ({ names, minutes, daedalus, installed = 0, required = 0 }) => {
+// installed / required: augmentations installed and the number Daedalus asks for;
+// gain: what the batch adds to the hacking multiplier (sum of hackingGain, NeuroFlux levels included).
+// Every install wipes hacking experience, Stanek's charge, money and servers. While the number of
+// augmentations counts, a batch is a number of them; after that the run waits for the hacking level,
+// and a batch is a gain in its multiplier (less of it after a long window).
+export const shouldInstall = ({ names, minutes, daedalus, installed = 0, required = 0, gain }) => {
   if (names.includes(RED_PILL)) return true;
-  if (daedalus?.joined) return unlocksDonations(daedalus) || (names.length >= BATCH && young(daedalus));
+  if (daedalus?.joined) return unlocksDonations(daedalus);
   if (installed < required && installed + names.length >= required) return true;
-  return names.length >= BATCH || SLOW.some((rule) => names.length >= rule.count && minutes > rule.minutes);
+  const enough = minutes > PATIENCE ? MIN_GAIN / 2 : MIN_GAIN;
+  const batch = installed < required || gain === undefined ? names.length >= BATCH : names.length > 0 && gain >= enough;
+  return batch || SLOW.some((rule) => names.length >= rule.count && minutes > rule.minutes);
 };
 
 // What the other actions need to know: 'pending' (an install waits for the player to be free),
@@ -88,7 +103,7 @@ export const installState = ({ install, daedalus, installed = 0, queued = 0, req
   return installed + queued < required ? 'collect' : '';
 };
 
-const MAX_GAP_MS = 300000; // longer gaps mean the game was closed
+const MAX_GAP_MS = 30000; // real time; longer gaps mean the game was closed or the computer slept
 
 // Game minutes since the last install: real time between two runs times the time compression.
 // state: the previous result or null; reset: time stamp of the last install.

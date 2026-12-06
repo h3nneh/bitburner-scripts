@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LOCATIONS, chooseTarget, demand, difficulty, overheadAfter, pace, repOf, solve, standing } from './infil.js';
+import { LOCATIONS, chooseTarget, demand, difficulty, nextTier, overheadAfter, pace, repOf, solve, standing } from './infil.js';
 
 // Replays keys against the rules of the game's grid minigames: the cursor wraps around.
 const walk = ({ x, y, width, height }, keys) =>
@@ -141,4 +141,13 @@ test('standing tells a won infiltration from one that goes on and one that was l
   assert.equal(standing({ clearSubscription: () => {}, stage: { count: 2 }, gameStartTimestamp: 5 }), 'running');
   assert.equal(standing({ clearSubscription: null, stage: {}, gameStartTimestamp: 5 }), 'won');
   assert.equal(standing({ clearSubscription: null, stage: { count: 3 }, gameStartTimestamp: 5 }), 'lost');
+});
+
+test('nextTier names the nearest target that pays clearly more and the stats it asks for', () => {
+  const low = nextTier({ stats: 420, intelligence: 0 });
+  assert.ok(low.stats > 420);
+  assert.ok(chooseTarget({ stats: low.stats, intelligence: 0, city: 'Sector-12', canTravel: true }).rate >= 1.2 * chooseTarget({ stats: 420, intelligence: 0, city: 'Sector-12', canTravel: true }).rate);
+  // Nothing below it pays that much more.
+  assert.ok(chooseTarget({ stats: low.stats - 5, intelligence: 0, city: 'Sector-12', canTravel: true }).rate < 1.2 * chooseTarget({ stats: 420, intelligence: 0, city: 'Sector-12', canTravel: true }).rate);
+  assert.equal(nextTier({ stats: 1e9, intelligence: 0 }), null);
 });

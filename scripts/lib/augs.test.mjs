@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HARMONIZER, NFG, RED_PILL, available, gameClock, installState, waitsForGraft, planPurchases, priceStep, shouldInstall, stocksClear, worth } from './augs.js';
+import { GOVERNOR_GAIN, HARMONIZER, NFG, RED_PILL, available, gameClock, governorLevels, hackingGain, installState, waitsForGraft, planPurchases, priceStep, shouldInstall, stocksClear, worth } from './augs.js';
 
 const offer = (name, price, over = {}) => ({ name, faction: 'F', price, repReq: 10, rep: 100, prereqs: [], ...over });
 
@@ -91,19 +91,55 @@ test('installState tells the other actions what the player is needed for', () =>
   assert.equal(installState({ install: false, installed: 31, queued: 0, required: 31 }), '');
 });
 
-test('shouldInstall gives up young Daedalus reputation for a big batch', () => {
+test('shouldInstall never gives up Daedalus reputation for a batch', () => {
   const names = ['a', 'b', 'c', 'd', 'e', 'f'];
-  const young = { joined: true, favor: 0, favorGain: 40, favorNeeded: 168 };
-  assert.equal(shouldInstall({ names, minutes: 1, daedalus: young }), true);
-  assert.equal(shouldInstall({ names: names.slice(1), minutes: 1, daedalus: young }), false);
-  assert.equal(shouldInstall({ names, minutes: 1, daedalus: { ...young, favorGain: 100 } }), false);
-  assert.equal(shouldInstall({ names, minutes: 1, daedalus: { ...young, favor: 168, favorGain: 10 } }), false);
+  // Measured: the install banks little favor and costs about 0.7 game hours until Daedalus is joined again.
+  const early = { joined: true, favor: 0, favorGain: 40, favorNeeded: 168 };
+  assert.equal(shouldInstall({ names, minutes: 1, daedalus: early, gain: 9 }), false);
+  assert.equal(shouldInstall({ names, minutes: 9999, daedalus: early }), false);
+});
+
+test('shouldInstall asks for hacking multiplier, not for a number, once Daedalus has its count', () => {
+  const names = ['a', 'b', 'c', 'd', 'e', 'f'];
+  // Every install wipes hacking experience, Stanek's charge, money and servers: six augmentations
+  // that raise the hacking multiplier by 2 % are not worth it, two that raise it by 30 % are.
+  assert.equal(shouldInstall({ names, minutes: 60, installed: 40, required: 31, gain: 0.02 }), false);
+  assert.equal(shouldInstall({ names: ['a', 'b'], minutes: 60, installed: 40, required: 31, gain: 0.3 }), true);
+  // After two game hours half of it is enough: waiting longer than an install costs gains nothing.
+  assert.equal(shouldInstall({ names, minutes: 60, installed: 40, required: 31, gain: 0.1 }), false);
+  assert.equal(shouldInstall({ names, minutes: 121, installed: 40, required: 31, gain: 0.1 }), true);
+  assert.equal(shouldInstall({ names, minutes: 121, installed: 40, required: 31, gain: 0.02 }), false);
+  assert.equal(shouldInstall({ names: [], minutes: 60, installed: 40, required: 31, gain: 0.3 }), false);
+  // While the count is not reached the number decides, and so it does without a worth.
+  assert.equal(shouldInstall({ names, minutes: 1, installed: 10, required: 31, gain: 0 }), true);
+  assert.equal(shouldInstall({ names, minutes: 1, installed: 40, required: 31 }), true);
+  // A long wait still ends it.
+  assert.equal(shouldInstall({ names: ['a', 'b', 'c'], minutes: 601, installed: 40, required: 31, gain: 0.01 }), true);
+});
+
+test('governorLevels counts the NeuroFlux levels the money and the reputation allow', () => {
+  // Price and reputation rise by 14 % per level, the price also by the step of every purchase.
+  assert.equal(governorLevels({ price: 100, repReq: 10, rep: 1000, money: 99, step: 2 }), 0);
+  assert.equal(governorLevels({ price: 100, repReq: 10, rep: 1000, money: 100, step: 2 }), 1);
+  assert.equal(governorLevels({ price: 100, repReq: 10, rep: 1000, money: 100 + 228, step: 2 }), 2);
+  assert.equal(governorLevels({ price: 100, repReq: 10, rep: 11, money: 1e9, step: 2 }), 1);
+  assert.equal(governorLevels({ price: 100, repReq: 10, rep: 5, money: 1e9, step: 2 }), 0);
+  assert.equal(GOVERNOR_GAIN, Math.log(1.01));
+  assert.equal(hackingGain({ hacking: 1.2, strength: 3 }), Math.log(1.2));
+  assert.equal(hackingGain({}), 0);
+});
+
+test('gameClock does not count a sleeping computer as game time', () => {
+  const state = { reset: 5, at: 1000, minutes: 10 };
+  // A gap of hours (suspend) counts as a few seconds of real time, whatever the speed.
+  assert.equal(gameClock({ state, reset: 5, now: 1000 + 6 * 3600000, speed: 100 }).minutes, 10 + (30000 / 60000) * 100);
+  assert.equal(gameClock({ state, reset: 5, now: 1000 + 20000, speed: 100 }).minutes, 10 + (20000 / 60000) * 100);
 });
 
 test('gameClock adds up compressed game time and ignores the time the game was closed', () => {
   const start = gameClock({ state: null, reset: 5, now: 1000, speed: 25 });
   assert.deepEqual(start, { reset: 5, at: 1000, minutes: 0 });
-  const later = gameClock({ state: start, reset: 5, now: 1000 + 60000, speed: 25 });
+  const later = gameClock({ state: start, reset: 5, now: 1000 + 60000, speed: 25, maxGapMs: 120000 });
   assert.equal(later.minutes, 25);
   const afterNight = gameClock({ state: later, reset: 5, now: later.at + 8 * 3600000, speed: 25, maxGapMs: 120000 });
   assert.equal(afterNight.minutes, 25 + 50);

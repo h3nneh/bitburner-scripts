@@ -2,11 +2,16 @@
 import { NFG } from '../lib/augs.js';
 import { statusFile, statusText } from '../lib/status.js';
 import { idleTask, sameTask } from '../lib/sleeves.js';
-import { chooseByWorth, chooseFaction, missingRep, nextRep, worthWorking } from '../lib/work.js';
+import { nextTier } from '../lib/infil.js';
+import { chooseByWorth, chooseFaction, missingRep, nextRep, trainingTask, worthWorking } from '../lib/work.js';
 import { guarded } from '../lib/guard.js';
 
 const WORK_TYPES = ['hacking', 'field', 'security'];
 const GYM = 'Powerhouse Gym';
+const SCHOOL = 'Rothman University';
+const COURSE = 'Leadership';
+const DRILL_CITY = 'Sector-12'; // where both are
+const DRILL_MONEY = 5e6; // travelling and the fees must not eat the first money after an install
 const REP_FILE = 'data/rep.txt'; // factions that still need reputation, for the sleeves
 const MISSING_FILE = 'data/missing.txt'; // missing reputation per faction, for the corporation's bribes
 const INSTALL_FILE = 'data/install.txt'; // 'collect' while the number of augmentations counts, from act/augs.js
@@ -39,6 +44,26 @@ const idle = (ns, current, karmaDone) => {
   return label;
 };
 
+const DRILL_STATS = [['strength', 'str'], ['defense', 'def'], ['dexterity', 'dex'], ['agility', 'agi'], ['charisma', 'cha']];
+
+// Stats open the infiltration targets, and those bring most of the reputation: while the next
+// better target is within reach, the player trains for it. Returns a label, or null when no
+// training is wanted or possible.
+const drill = (ns, player, current) => {
+  const sum = DRILL_STATS.reduce((total, [name]) => total + player.skills[name], 0);
+  const tier = nextTier({ stats: sum, intelligence: player.skills.intelligence });
+  if (tier === null || player.money < DRILL_MONEY) return null;
+  const stats = DRILL_STATS.map(([name, short]) => ({ name, short, skill: player.skills[name], exp: player.exp[name], expMult: player.mults[`${name}_exp`] }));
+  const task = trainingTask({ stats, goal: tier.stats });
+  if (task === null) return null;
+  const label = `training ${task.name} for ${tier.name} (${sum}/${tier.stats})`;
+  const course = task.stat === 'cha' ? COURSE : task.stat;
+  if (current?.type === 'CLASS' && current.classType === course) return label;
+  if (player.city !== DRILL_CITY && !ns.singularity.travelToCity(DRILL_CITY)) return null;
+  const started = task.stat === 'cha' ? ns.singularity.universityCourse(SCHOOL, COURSE, FOCUS) : ns.singularity.gymWorkout(GYM, task.stat, FOCUS);
+  return started ? label : null;
+};
+
 /** @param {NS} ns */
 export const main = guarded('act/work.js', async (ns) => {
   const sing = ns.singularity;
@@ -57,8 +82,10 @@ export const main = guarded('act/work.js', async (ns) => {
   // Without the Simulacrum Bladeburner needs the player: it gets them once the gang supplies the augmentations.
   const grafting = current?.type === 'GRAFTING'; // act/graft.js started it; it must not be interrupted
   const handOver = grafting || (blade && !simulacrum && karmaDone && (choice === null || ns.gang.inGang()));
-  const working = !handOver && worthWorking({ choice, karmaDone, infiltrating: ns.isRunning(INFIL_SCRIPT, 'home') }) && workFor(ns, choice.name, current);
-  const label = working ? `faction work for ${choice.name}` : grafting ? `grafting ${current.augmentation}` : handOver ? 'bladeburner' : idle(ns, current, karmaDone);
+  const infiltrating = ns.isRunning(INFIL_SCRIPT, 'home');
+  const drilling = handOver || !infiltrating ? null : drill(ns, ns.getPlayer(), current);
+  const working = !handOver && drilling === null && worthWorking({ choice, karmaDone, infiltrating }) && workFor(ns, choice.name, current);
+  const label = drilling ?? (working ? `faction work for ${choice.name}` : grafting ? `grafting ${current.augmentation}` : handOver ? 'bladeburner' : idle(ns, current, karmaDone));
   ns.write(PLAYER_FILE, (handOver && !grafting) || (blade && simulacrum) ? 'free' : 'busy', 'w');
   const taken = working ? choice.name : undefined;
   const others = factions.filter((f) => f.name !== taken && chooseFaction([f], excluded) !== null).toSorted((a, b) => need(a) - need(b));

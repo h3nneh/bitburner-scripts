@@ -29,10 +29,15 @@ export const coords = (i, n) => [Math.floor(i / n), i % n];
 
 // The opponent and board size to play: the 5x5 board against the Illuminati gives 8 times the node
 // power per point (Go/effects/effect.ts getDifficultyMultiplier) for the most useful bonus.
+const HOLD = 'hold';
+const PATRON = 'Daedalus';
 export const MATCH = { opponent: 'Illuminati', size: 5, cheats: true };
 
-// force: an optional { opponent, size, cheats } override from a dev file.
-export const pickMatch = (force) => {
-  const base = force?.opponent && [5, 7, 9, 13].includes(force?.size) ? { ...MATCH, opponent: force.opponent, size: force.size } : MATCH;
+// force: an optional { opponent, size, cheats } override from a dev file. install: the state
+// act/augs.js publishes; 'hold' means Daedalus is joined and the run earns its reputation: then every
+// second win in a row against Daedalus adds favor, which the donations for the red pill need.
+export const pickMatch = (force, install = '') => {
+  const usual = install === HOLD ? { ...MATCH, opponent: PATRON } : MATCH;
+  const base = force?.opponent && [5, 7, 9, 13].includes(force?.size) ? { ...usual, opponent: force.opponent, size: force.size } : usual;
   return force?.cheats === false ? { ...base, cheats: false } : base;
 };

@@ -1,5 +1,5 @@
 // One-shot: buys augmentations when a worthwhile batch is affordable and then installs them.
-import { NFG, available, gameClock, installState, waitsForGraft, planPurchases, priceStep, shouldInstall, stocksClear, worth } from '../lib/augs.js';
+import { GOVERNOR_GAIN, NFG, available, gameClock, governorLevels, hackingGain, installState, MIN_GAIN, waitsForGraft, planPurchases, priceStep, shouldInstall, stocksClear, worth } from '../lib/augs.js';
 import { statusFile, statusText } from '../lib/status.js';
 import { guarded } from '../lib/guard.js';
 
@@ -33,7 +33,20 @@ const offersOf = (ns, faction) => {
     repReq: sing.getAugmentationRepReq(name),
     prereqs: sing.getAugmentationPrereq(name),
     value: worth(sing.getAugmentationStats(name), name),
+    hacking: hackingGain(sing.getAugmentationStats(name)),
   }));
+};
+
+// What an install would add to the hacking multiplier now (as a logarithm): the queued and planned augmentations plus the
+// NeuroFlux levels the money left over and the best reputation allow.
+const batchGain = (ns, { plan, queued, offers, factions }) => {
+  const sing = ns.singularity;
+  const gainOf = Object.fromEntries(offers.map((o) => [o.name, o.hacking]));
+  const named = [...queued, ...plan.map((p) => p.name)].reduce((sum, name) => sum + (gainOf[name] ?? 0), 0);
+  const step = priceStep(ns.getResetInfo().ownedSF.get(11));
+  const left = ns.getServerMoneyAvailable('home') - plan.reduce((sum, p) => sum + p.cost, 0);
+  const levels = governorLevels({ price: sing.getAugmentationPrice(NFG) * step ** plan.length, repReq: sing.getAugmentationRepReq(NFG), rep: Math.max(0, ...factions.map((f) => sing.getFactionRep(f))), money: left, step });
+  return named + levels * GOVERNOR_GAIN;
 };
 
 const spendRest = (ns, factions) => {
@@ -61,11 +74,12 @@ export const main = guarded('act/augs.js', async (ns) => {
   const installed = sing.getOwnedAugmentations(false).length; // the NeuroFlux Governor counts once, as in the game's own check
   const required = JSON.parse(ns.read(CAPS_FILE) || '{}').multipliers ? ns.getBitNodeMultipliers().DaedalusAugsRequirement : AUGS_NEEDED;
   const counted = names.filter((name) => name !== NFG);
-  const go = shouldInstall({ names: counted, minutes, daedalus, installed, required });
+  const gain = batchGain(ns, { plan, queued, offers, factions });
+  const go = shouldInstall({ names: counted, minutes, daedalus, installed, required, gain });
   const state = installState({ install: go, daedalus, installed, queued: counted.length, required });
   ns.write(INSTALL_FILE, state, 'w');
   const favor = daedalus.joined ? [['Daedalus favor', `${Math.floor(daedalus.favor)} + ${Math.floor(daedalus.favorGain)} of ${Math.ceil(daedalus.favorNeeded)}`]] : [];
-  const rows = [['installed', installed], ['queued', queued.length], ['affordable now', plan.map((p) => p.name).join(', ') || '-'], ['minutes since install', Math.round(minutes)], ...favor, ['installing', go ? 'yes' : state === 'hold' ? 'no: earning Daedalus reputation' : state === 'collect' ? `no: collecting ${installed + counted.length}/${required}` : 'no']];
+  const rows = [['installed', installed], ['queued', queued.length], ['affordable now', plan.map((p) => p.name).join(', ') || '-'], ['minutes since install', Math.round(minutes)], ...favor, ['batch', `hacking +${Math.round((Math.exp(gain) - 1) * 100)} %, wants +${Math.round((Math.exp(MIN_GAIN) - 1) * 100)} %`], ['installing', go ? 'yes' : state === 'hold' ? 'no: earning Daedalus reputation' : state === 'collect' ? `no: collecting ${installed + counted.length}/${required}` : 'no']];
   ns.write(statusFile('augs'), statusText(rows, Date.now()), 'w');
   if (!go || waitsForGraft({ names, grafting: sing.getCurrentWork()?.type === 'GRAFTING' }) || !stocksSold(ns)) return;
   plan.forEach((p) => sing.purchaseAugmentation(p.faction, p.name));
