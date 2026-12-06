@@ -81,7 +81,7 @@ The game lets Source-Files be switched off for one BitNode. `data/rehearse.txt` 
 `{ "node": 1, "sf": {} }` makes `act/destroy.js` enter that BitNode next with only the listed
 Source-File levels active (`{}`: none, as in a first game: 8 GB home, no Singularity API) and start
 `boot.js` there. The run is logged as a rehearsal; afterwards the suite returns to BitNode 12.
-`b1tflum3.exe` is written beforehand and stays on home, so `run b1tflum3.exe` on the terminal leaves
+`b1t_flum3.exe` is written beforehand and stays on home, so `run b1t_flum3.exe` on the terminal leaves
 a rehearsal that got stuck.
 
 ## Limits
