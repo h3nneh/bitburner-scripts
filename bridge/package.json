@@ -1,0 +1,12 @@
+{
+  "name": "bitburner-bridge",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node main.mjs",
+    "test": "node --test --experimental-test-coverage"
+  },
+  "dependencies": {
+    "ws": "^8.23.1"
+  }
+}

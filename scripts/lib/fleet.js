@@ -1,0 +1,18 @@
+// Pure buying policy for cloud servers. No ns calls in here.
+
+const sizes = (minRam, maxRam) => (minRam > maxRam ? [] : [...sizes(minRam * 2, maxRam), minRam]); // largest first
+
+const buy = (view) => {
+  const ram = sizes(view.minRam, view.maxRam).find((size) => view.cost(size) <= view.budget);
+  return ram === undefined ? null : { type: 'buy', ram, price: view.cost(ram) };
+};
+
+const upgrade = (view) => {
+  const smallest = view.owned.toSorted((a, b) => a.ram - b.ram)[0];
+  const ram = sizes(smallest.ram * 2, view.maxRam).find((size) => view.upgradeCost(smallest.host, size) <= view.budget);
+  return ram === undefined ? null : { type: 'upgrade', host: smallest.host, ram, price: view.upgradeCost(smallest.host, ram) };
+};
+
+// view: { budget, owned: [{host, ram}], limit, maxRam, minRam, cost(ram), upgradeCost(host, ram) }
+// Fills the free slots with the largest affordable servers, then grows the smallest one.
+export const nextMove = (view) => (view.owned.length < view.limit ? buy(view) : upgrade(view));

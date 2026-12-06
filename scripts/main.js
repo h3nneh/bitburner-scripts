@@ -1,0 +1,139 @@
+// Entry point: keeps the daemons running and runs the one-shot actions in turn. Start: `run main.js`.
+import { gameClock } from './lib/augs.js';
+import { markText, milestones, runRows } from './lib/bitnodes.js';
+import { capabilities, lacking } from './lib/caps.js';
+import { statusFile, statusText } from './lib/status.js';
+
+const HOME_RESERVE = 80; // GB the hack manager leaves free on home for everything else
+// [script, home RAM in GB from which it is started, ...args]
+const DAEMONS = [
+  ['manager.js', 0, HOME_RESERVE],
+  ['dash.js', 0],
+  ['boost.js', 0, 100],
+  ['fleet.js', 0],
+  ['stocks.js', 512],
+  ['bladeburner.js', 512],
+  ['corp.js', 2048],
+  ['go.js', 512],
+];
+const ACTIONS = [
+  'act/stanek.js',
+  'act/programs.js',
+  'act/home.js',
+  'act/factions.js',
+  'act/backdoor.js',
+  'act/company.js',
+  'act/graft.js',
+  'act/work.js',
+  'act/sleeves.js',
+  'act/gang.js',
+  'act/hacknet.js',
+  'act/contracts.js',
+  'act/augs.js',
+  'act/destroy.js',
+];
+// What a script cannot run without (see lib/caps.js); scripts not listed run everywhere.
+const SINGULARITY = ['singularity'];
+const NEEDS = {
+  'bladeburner.js': ['bladeburner'],
+  'corp.js': ['corporation'],
+  'act/stanek.js': ['stanek'],
+  'act/programs.js': SINGULARITY,
+  'act/home.js': SINGULARITY,
+  'act/factions.js': SINGULARITY,
+  'act/backdoor.js': SINGULARITY,
+  'act/company.js': SINGULARITY,
+  'act/graft.js': SINGULARITY,
+  'act/work.js': SINGULARITY,
+  'act/sleeves.js': ['sleeves'],
+  'act/gang.js': ['gang'],
+  'act/hacknet.js': ['hacknetServers'],
+  'act/augs.js': SINGULARITY,
+  'act/destroy.js': SINGULARITY,
+};
+const CYCLE_MS = 20000; // game time; real time is shorter while boost.js runs
+const POLL_MS = 100;
+const STATUS_DIR = 'status/';
+const NODE_CLOCK_FILE = 'data/nodeclock.txt'; // game time spent in this BitNode, see gameClock
+const MARKS_FILE = 'data/marks.txt'; // { [node reset time]: milestones of this BitNode }
+const RUNS_FILE = 'data/runs.txt'; // finished BitNodes, written by act/destroy.js
+const SPEED_FILE = 'speed.txt';
+const CAPS_FILE = 'data/caps.txt'; // what the BitNode offers, for the scripts with optional parts
+const LIQUIDATE_FILE = 'data/liquidate.txt'; // request to the stock daemon, void after an install
+const RUN_FILE = 'data/run.txt'; // JSON list of [script, ...args] to start once, written from outside
+const RESTART_FILE = 'data/restart.txt'; // JSON list of scripts to restart after an update, written from outside
+
+// 'needs SF4' and the like when the BitNode does not offer what the script uses, otherwise null.
+const blocked = (script, caps) => {
+  const need = lacking(NEEDS[script] ?? [], caps);
+  return need.length > 0 ? `needs ${need.join(', ')}` : null;
+};
+
+const ensure = (ns, [script, minRam, ...args]) => {
+  if (!ns.fileExists(script, 'home')) return 'missing';
+  if (ns.isRunning(script, 'home', ...args)) return 'running';
+  if (ns.getServerMaxRam('home') < minRam) return `waits for ${minRam} GB home RAM`;
+  return ns.run(script, 1, ...args) > 0 ? 'started' : 'no RAM';
+};
+
+const runOnce = async (ns, script) => {
+  if (!ns.fileExists(script, 'home')) return 'missing';
+  const pid = ns.run(script);
+  if (pid === 0) return 'no RAM';
+  while (ns.isRunning(pid)) await ns.sleep(POLL_MS);
+  return 'ok';
+};
+
+// Kills the scripts named in the restart file (the next cycle starts them again); main.js respawns itself.
+const applyRestarts = (ns) => {
+  const wanted = JSON.parse(ns.read(RESTART_FILE) || '[]');
+  if (wanted.length === 0) return;
+  ns.write(RESTART_FILE, '[]', 'w');
+  wanted.filter((script) => script !== 'main.js').forEach((script) => ns.scriptKill(script, 'home'));
+  if (wanted.includes('main.js')) ns.spawn('main.js', { spawnDelay: 100 });
+};
+
+// Starts the scripts requested from outside (the Remote API cannot start scripts itself).
+const applyRuns = (ns) => {
+  const wanted = JSON.parse(ns.read(RUN_FILE) || '[]');
+  if (wanted.length === 0) return;
+  ns.write(RUN_FILE, '[]', 'w');
+  wanted.forEach(([script, ...args]) => ns.run(script, 1, ...args));
+};
+
+// What has been reached in this BitNode, for the milestones of the run log.
+const facts = (ns) => {
+  const player = ns.getPlayer();
+  const reset = ns.getResetInfo();
+  return { gang: ns.gang.inGang(), '31 augs': reset.ownedAugs.size >= 31, daedalus: player.factions.includes('Daedalus'), pill: reset.ownedAugs.has('The Red Pill') };
+};
+
+// Adds the game time since the last cycle to the clock of this BitNode and shows the finished runs.
+const tickNodeClock = (ns) => {
+  const clock = gameClock({ state: JSON.parse(ns.read(NODE_CLOCK_FILE) || 'null'), reset: ns.getResetInfo().lastNodeReset, now: Date.now(), speed: Number(ns.read(SPEED_FILE) || 1) });
+  ns.write(NODE_CLOCK_FILE, JSON.stringify(clock), 'w');
+  const marks = milestones(JSON.parse(ns.read(MARKS_FILE) || 'null')?.[clock.reset] ?? {}, facts(ns), clock.minutes / 60);
+  ns.write(MARKS_FILE, JSON.stringify({ [clock.reset]: marks }), 'w');
+  const rows = [['this BitNode', `${(clock.minutes / 60).toFixed(1)} h game${markText(marks)}`], ...runRows(JSON.parse(ns.read(RUNS_FILE) || '[]'))];
+  ns.write(statusFile('runs'), statusText(rows, Date.now()), 'w');
+};
+
+/** @param {NS} ns */
+export async function main(ns) {
+  ns.disableLog('ALL');
+  ns.write(LIQUIDATE_FILE, '', 'w');
+  ns.ls('home', STATUS_DIR).forEach((file) => ns.rm(file)); // cards of modules that do not run (yet) would only mislead
+  const caps = capabilities(ns.getResetInfo());
+  ns.write(CAPS_FILE, JSON.stringify(caps), 'w');
+  while (true) {
+    applyRestarts(ns);
+    applyRuns(ns);
+    const daemons = DAEMONS.map((entry) => [entry[0], blocked(entry[0], caps) ?? ensure(ns, entry)]);
+    const actions = [];
+    for (const script of ACTIONS) actions.push([script, blocked(script, caps) ?? (await runOnce(ns, script))]);
+    tickNodeClock(ns);
+    const rows = [...daemons, ...actions].filter(([, state]) => state !== 'missing');
+    ns.write(statusFile('main'), statusText(rows, Date.now()), 'w');
+    await ns.sleep(CYCLE_MS);
+  }
+}

@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { nextMove } from './fleet.js';
+
+const PRICE = 55000;
+const view = (over = {}) => ({
+  budget: 1e6,
+  owned: [],
+  limit: 3,
+  maxRam: 1024,
+  minRam: 8,
+  cost: (ram) => ram * PRICE,
+  upgradeCost: (host, ram) => (ram - over.owned.find((s) => s.host === host).ram) * PRICE,
+  ...over,
+});
+
+test('nextMove buys the largest affordable server while slots are free', () => {
+  assert.deepEqual(nextMove(view()), { type: 'buy', ram: 16, price: 16 * PRICE });
+  assert.deepEqual(nextMove(view({ budget: 1e12 })), { type: 'buy', ram: 1024, price: 1024 * PRICE });
+});
+
+test('nextMove waits when nothing useful is affordable', () => {
+  assert.equal(nextMove(view({ budget: 8 * PRICE - 1 })), null);
+  assert.equal(nextMove(view({ budget: -5 })), null);
+});
+
+test('nextMove upgrades the smallest server once all slots are used', () => {
+  const owned = [{ host: 'c-0', ram: 64 }, { host: 'c-1', ram: 8 }, { host: 'c-2', ram: 16 }];
+  assert.deepEqual(nextMove(view({ owned, budget: 30 * PRICE })), { type: 'upgrade', host: 'c-1', ram: 32, price: 24 * PRICE });
+  assert.equal(nextMove(view({ owned, budget: 7 * PRICE })), null);
+});
+
+test('nextMove stops when every server is at the maximum', () => {
+  const owned = [{ host: 'c-0', ram: 64 }, { host: 'c-1', ram: 64 }, { host: 'c-2', ram: 64 }];
+  assert.equal(nextMove(view({ owned, maxRam: 64, budget: 1e12 })), null);
+});

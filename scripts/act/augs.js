@@ -1,0 +1,67 @@
+// One-shot: buys augmentations when a worthwhile batch is affordable and then installs them.
+import { NFG, available, gameClock, installState, planPurchases, shouldInstall } from '../lib/augs.js';
+import { statusFile, statusText } from '../lib/status.js';
+
+const RESTART = 'main.js';
+const STOCKS = 'stocks.js';
+const FLAG = 'data/liquidate.txt'; // 'sell' asks the stock daemon to sell everything, it answers 'done'
+const SPEED_FILE = 'speed.txt';
+const CLOCK_FILE = 'data/clock.txt'; // state of the game clock, see gameClock
+const INSTALL_FILE = 'data/install.txt'; // 'pending' | 'hold' | '', read by act/graft.js
+const DAEDALUS = 'Daedalus';
+const CAPS_FILE = 'data/caps.txt';
+const AUGS_NEEDED = 30; // Daedalus' requirement where the BitNode multipliers cannot be read
+
+// Stock positions are lost on install: true once the stock daemon has sold everything.
+const stocksSold = (ns) => {
+  if (!ns.isRunning(STOCKS, 'home') || ns.read(FLAG) === 'done') return true;
+  ns.write(FLAG, 'sell', 'w');
+  return false;
+};
+
+const offersOf = (ns, faction) => {
+  const sing = ns.singularity;
+  const rep = sing.getFactionRep(faction);
+  return sing.getAugmentationsFromFaction(faction).map((name) => ({
+    name,
+    faction,
+    rep,
+    price: sing.getAugmentationPrice(name),
+    repReq: sing.getAugmentationRepReq(name),
+    prereqs: sing.getAugmentationPrereq(name),
+  }));
+};
+
+const spendRest = (ns, factions) => {
+  const sing = ns.singularity;
+  const best = factions.toSorted((a, b) => sing.getFactionRep(b) - sing.getFactionRep(a))[0];
+  while (best !== undefined && sing.purchaseAugmentation(best, NFG));
+  while (sing.upgradeHomeRam());
+  while (sing.upgradeHomeCores());
+};
+
+/** @param {NS} ns */
+export async function main(ns) {
+  const sing = ns.singularity;
+  const factions = ns.getPlayer().factions;
+  const owned = sing.getOwnedAugmentations(true);
+  const queued = owned.filter((name) => !sing.getOwnedAugmentations(false).includes(name));
+  const plan = planPurchases(available(factions.flatMap((f) => offersOf(ns, f)), owned), owned, ns.getServerMoneyAvailable('home'));
+  const clock = gameClock({ state: JSON.parse(ns.read(CLOCK_FILE) || 'null'), reset: ns.getResetInfo().lastAugReset, now: Date.now(), speed: Number(ns.read(SPEED_FILE) || 1) });
+  ns.write(CLOCK_FILE, JSON.stringify(clock), 'w');
+  const minutes = clock.minutes;
+  const names = [...queued, ...plan.map((p) => p.name)];
+  const daedalus = { joined: factions.includes(DAEDALUS), favor: sing.getFactionFavor(DAEDALUS), favorGain: sing.getFactionFavorGain(DAEDALUS), favorNeeded: ns.getFavorToDonate() };
+  const installed = sing.getOwnedAugmentations(false).filter((name) => name !== NFG).length;
+  const go = shouldInstall({ names: names.filter((name) => name !== NFG), minutes, daedalus, installed, required: JSON.parse(ns.read(CAPS_FILE) || '{}').multipliers ? ns.getBitNodeMultipliers().DaedalusAugsRequirement : AUGS_NEEDED });
+  const state = installState({ install: go, daedalus });
+  ns.write(INSTALL_FILE, state, 'w');
+  const favor = daedalus.joined ? [['Daedalus favor', `${Math.floor(daedalus.favor)} + ${Math.floor(daedalus.favorGain)} of ${Math.ceil(daedalus.favorNeeded)}`]] : [];
+  const rows = [['installed', installed], ['queued', queued.length], ['affordable now', plan.map((p) => p.name).join(', ') || '-'], ['minutes since install', Math.round(minutes)], ...favor, ['installing', go ? 'yes' : state === 'hold' ? 'no: earning Daedalus reputation' : 'no']];
+  ns.write(statusFile('augs'), statusText(rows, Date.now()), 'w');
+  // An install would throw away a graft in progress (and its price), so it waits for the graft.
+  if (!go || sing.getCurrentWork()?.type === 'GRAFTING' || !stocksSold(ns)) return;
+  plan.forEach((p) => sing.purchaseAugmentation(p.faction, p.name));
+  spendRest(ns, factions);
+  sing.installAugmentations(RESTART);
+}

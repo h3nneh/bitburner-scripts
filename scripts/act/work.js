@@ -1,0 +1,61 @@
+// One-shot: puts the player on the most useful work: faction reputation first, otherwise crime.
+import { NFG } from '../lib/augs.js';
+import { statusFile, statusText } from '../lib/status.js';
+import { idleTask, sameTask } from '../lib/sleeves.js';
+import { chooseFaction, missingRep } from '../lib/work.js';
+
+const WORK_TYPES = ['hacking', 'field', 'security'];
+const GYM = 'Powerhouse Gym';
+const REP_FILE = 'data/rep.txt'; // factions that still need reputation, for the sleeves
+const MISSING_FILE = 'data/missing.txt'; // missing reputation per faction, for the corporation's bribes
+const FOCUS = false;
+
+const gangFaction = (ns) => (ns.gang.inGang() ? [ns.gang.getGangInformation().faction] : []);
+
+const workFor = (ns, faction, current) => {
+  if (current?.type === 'FACTION' && current.factionName === faction) return true;
+  return WORK_TYPES.some((type) => ns.singularity.workForFaction(faction, type, FOCUS));
+};
+
+const GANG_KARMA = -54000;
+const JOBS_FILE = 'data/jobs.txt';
+const PLAYER_FILE = 'data/player.txt'; // 'free' when the Bladeburner daemon may use the player
+const SIMULACRUM = "The Blade's Simulacrum";
+
+// Company work, gym or crime while no faction needs the player; returns a label for the status.
+const idle = (ns, current, karmaDone) => {
+  const player = ns.getPlayer();
+  const task = idleTask({ skills: player.skills, money: player.money, karmaDone, companies: JSON.parse(ns.read(JOBS_FILE) || '[]') });
+  const label = `${task.type} ${task.company ?? task.stat ?? task.crime}`;
+  if (sameTask(current, task)) return label;
+  if (task.type === 'company' && ns.singularity.workForCompany(task.company, FOCUS)) return label;
+  if (task.type === 'gym' && player.city === 'Sector-12') ns.singularity.gymWorkout(GYM, task.stat, FOCUS);
+  else ns.singularity.commitCrime(task.crime ?? 'Homicide', FOCUS);
+  return label;
+};
+
+/** @param {NS} ns */
+export async function main(ns) {
+  const sing = ns.singularity;
+  const owned = sing.getOwnedAugmentations(true);
+  const goalsOf = (faction) => sing.getAugmentationsFromFaction(faction).filter((aug) => aug !== NFG && !owned.includes(aug)).map((aug) => sing.getAugmentationRepReq(aug));
+  const factions = ns.getPlayer().factions.map((name) => ({ name, rep: sing.getFactionRep(name), goals: goalsOf(name) }));
+  const excluded = gangFaction(ns);
+  const choice = chooseFaction(factions, excluded);
+  const current = sing.getCurrentWork();
+  const blade = ns.bladeburner.inBladeburner();
+  const simulacrum = sing.getOwnedAugmentations(false).includes(SIMULACRUM);
+  const karmaDone = ns.gang.inGang() || ns.heart.break() <= GANG_KARMA;
+  // Without the Simulacrum Bladeburner needs the player: it gets them once the gang supplies the augmentations.
+  const grafting = current?.type === 'GRAFTING'; // act/graft.js started it; it must not be interrupted
+  const handOver = grafting || (blade && !simulacrum && karmaDone && (choice === null || ns.gang.inGang()));
+  const working = !handOver && choice !== null && workFor(ns, choice.name, current);
+  const label = working ? `faction work for ${choice.name}` : grafting ? `grafting ${current.augmentation}` : handOver ? 'bladeburner' : idle(ns, current, karmaDone);
+  ns.write(PLAYER_FILE, (handOver && !grafting) || (blade && simulacrum) ? 'free' : 'busy', 'w');
+  const taken = working ? choice.name : undefined;
+  const others = factions.filter((f) => f.name !== taken && chooseFaction([f], excluded) !== null).toSorted((a, b) => missingRep(a) - missingRep(b));
+  ns.write(REP_FILE, JSON.stringify(others.map((f) => f.name)), 'w');
+  ns.write(MISSING_FILE, JSON.stringify(factions.filter((f) => !excluded.includes(f.name)).map((f) => ({ name: f.name, missing: missingRep(f) }))), 'w');
+  const rows = [['player', label], ['karma', Math.round(ns.heart.break())], ...factions.filter((f) => missingRep(f) > 0).toSorted((a, b) => missingRep(a) - missingRep(b)).map((f) => [f.name, `${Math.round(f.rep)} rep, ${Math.round(missingRep(f))} missing`])];
+  ns.write(statusFile('work'), statusText(rows, Date.now()), 'w');
+}

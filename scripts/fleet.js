@@ -1,0 +1,36 @@
+// Cloud server buyer: spends a share of the money on servers. Start: `run fleet.js [share] [reserve]`.
+import { nextMove } from './lib/fleet.js';
+
+const MIN_RAM = 8;
+const DEFAULT_PART = 0.25; // of the money per purchase, the rest stays for augmentations
+const IDLE_MS = 10000;
+
+const look = (ns, reserve, part) => ({
+  budget: (ns.getServerMoneyAvailable('home') - reserve) * part,
+  owned: ns.cloud.getServerNames().map((host) => ({ host, ram: ns.getServerMaxRam(host) })),
+  limit: ns.cloud.getServerLimit(),
+  maxRam: ns.cloud.getRamLimit(),
+  minRam: MIN_RAM,
+  cost: (ram) => ns.cloud.getServerCost(ram),
+  upgradeCost: (host, ram) => ns.cloud.getServerUpgradeCost(host, ram),
+});
+
+// Makes at most one purchase; true if something was bought.
+export const step = (ns, reserve, part = 1) => {
+  const view = look(ns, reserve, part);
+  const move = nextMove(view);
+  if (!move) return false;
+  const done = move.type === 'buy' ? ns.cloud.purchaseServer(`c-${view.owned.length}`, move.ram) !== '' : ns.cloud.upgradeServer(move.host, move.ram);
+  ns.print(`${move.type} ${move.host ?? ''} ${move.ram} GB for ${Math.round(move.price)}: ${done ? 'ok' : 'failed'}`);
+  return Boolean(done);
+};
+
+/** @param {NS} ns */
+export async function main(ns) {
+  ns.disableLog('ALL');
+  const part = Number(ns.args[0] ?? DEFAULT_PART);
+  const reserve = Number(ns.args[1] ?? 0);
+  while (true) {
+    if (!step(ns, reserve, part)) await ns.sleep(IDLE_MS);
+  }
+}
