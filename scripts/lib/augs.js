@@ -8,6 +8,7 @@ export const HARMONIZER = 'SoA - phyzical WKS harmonizer';
 const SOA_PREFIX = 'SoA - ';
 const PRICE_STEP = 1.9;
 const MIN_VALUE = 1e-6; // so that worthless ones are still ranked by price // each purchase multiplies all later prices
+const MAJOR = 0.04; // worth from which an augmentation is planned before the cheap ones (4 % more hacking multiplier)
 const BATCH = 6; // install as soon as this many are queued, while their number counts
 export const MIN_GAIN = 0.18; // gain of a batch that pays for an install: a fifth more hacking multiplier (measured installs: +2 % cost 1.5 h, +25 to +52 % paid)
 const PATIENCE = 120; // game minutes after which half the gain is enough
@@ -62,11 +63,13 @@ const grown = ({ set, offers, owned, money, step }) =>
 export const planPurchases = (offers, owned, money, step = PRICE_STEP) => {
   const density = (o) => Math.max(o.value ?? 1, MIN_VALUE) / o.price;
   const ranked = offers.toSorted((a, b) => density(b) - density(a));
-  const settle = (set) => {
-    const more = grown({ set, offers: ranked, owned, money, step });
-    return more.length === set.length ? set : settle(more); // again: a prerequisite may have joined
+  const settle = (set, list) => {
+    const more = grown({ set, offers: list, owned, money, step });
+    return more.length === set.length ? set : settle(more, list); // again: a prerequisite may have joined
   };
-  return priced(sequence(settle([]), owned), step);
+  // Every purchase raises the later prices: those that matter are fitted first, the rest into what is left.
+  const major = settle([], ranked.filter((o) => (o.value ?? 1) >= MAJOR));
+  return priced(sequence(settle(major, ranked), owned), step);
 };
 
 // An install wipes the Daedalus reputation, so with Daedalus joined it only pays once the favor it
@@ -101,7 +104,8 @@ export const governorLevels = ({ price, repReq, rep, money, step = PRICE_STEP, l
   price > money || repReq > rep || levels >= GOVERNOR_MAX ? levels : governorLevels({ price: price * GOVERNOR_STEP * step, repReq: repReq * GOVERNOR_STEP, rep, money: money - price, step, levels: levels + 1 });
 
 // names: augmentations queued or about to be bought; minutes since the last install;
-const PENDING_GAIN = Math.log(1.05); // hacking multiplier an augmentation has to add to be waited for
+export const PENDING_GAIN = Math.log(1.05); // hacking multiplier an augmentation has to add to be waited for
+const MONEY_REACH = 4; // times the money the augmentations that have their reputation may cost to be waited for
 const REP_REACH = 250e3; // reputation still missing that is worth the wait (under an hour of infiltration)
 const HOLD_LIMIT = 240; // game minutes since the last install after which nothing is waited for
 
@@ -112,6 +116,10 @@ export const pendingAugs = ({ offers, owned, planned, fed }) => {
   const open = offers.filter((o) => o.faction === fed && o.name !== NFG && (o.hacking ?? 0) >= PENDING_GAIN && !owned.includes(o.name) && !planned.includes(o.name));
   return [...new Set(open.filter((o) => o.rep < o.repReq && o.repReq - o.rep <= REP_REACH).map((o) => o.name))];
 };
+
+// Whether to wait for money: `cost` is what the hacking augmentations that have their reputation cost
+// together. An install without them throws their reputation away.
+export const savesFor = ({ cost, money }) => cost > money && cost <= money * MONEY_REACH;
 
 // daedalus: { joined, favor, favorGain, favorNeeded } or undefined;
 // installed / required: augmentations installed and the number Daedalus asks for;

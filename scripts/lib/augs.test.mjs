@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GOVERNOR_GAIN, HARMONIZER, NFG, RED_PILL, available, gameClock, governorLevels, hackingGain, installState, waitsForGraft, planPurchases, priceStep, shouldInstall, stocksClear, worth, statGain, STAT_WEIGHTS, pendingAugs } from './augs.js';
+import { GOVERNOR_GAIN, HARMONIZER, NFG, RED_PILL, available, gameClock, governorLevels, hackingGain, installState, waitsForGraft, planPurchases, priceStep, shouldInstall, stocksClear, worth, statGain, STAT_WEIGHTS, pendingAugs, savesFor } from './augs.js';
 
 const offer = (name, price, over = {}) => ({ name, faction: 'F', price, repReq: 10, rep: 100, prereqs: [], ...over });
 
@@ -231,4 +231,21 @@ test('shouldInstall waits for the hacking augmentations whose reputation is near
   assert.equal(shouldInstall({ ...base, pending: ['near'], minutes: 250 }), true);
   // While the number of augmentations counts nothing is held back.
   assert.equal(shouldInstall({ names: ['a', 'b', 'c', 'd', 'e', 'f'], minutes: 10, installed: 10, required: 31, pending: ['near'] }), true);
+});
+
+test('planPurchases fits the augmentations that matter before the cheap ones that crowd them out', () => {
+  // Every purchase multiplies the later prices: five cheap ones of little worth would leave no room for the big one.
+  const big = offer('big', 4e9, { value: 0.26 });
+  const small = [1, 2, 3, 4, 5].map((i) => offer(`small${i}`, 50e6, { value: 0.01 }));
+  const plan = planPurchases([...small, big], [], 4.5e9, 1.767);
+  assert.ok(plan.map((p) => p.name).includes('big'), plan.map((p) => p.name).join(','));
+  // The money left over still goes to the small ones that fit.
+  assert.ok(plan.length > 1);
+});
+
+test('savesFor tells whether the money for the hacking augmentations that have their reputation is close', () => {
+  assert.equal(savesFor({ cost: 45e9, money: 15e9 }), true);
+  assert.equal(savesFor({ cost: 45e9, money: 5e9 }), false);
+  assert.equal(savesFor({ cost: 45e9, money: 50e9 }), false);
+  assert.equal(savesFor({ cost: 0, money: 0 }), false);
 });

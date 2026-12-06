@@ -1,5 +1,5 @@
 // One-shot: buys augmentations when a worthwhile batch is affordable and then installs them.
-import { GOVERNOR_GAIN, NFG, RED_PILL, STAT_WEIGHTS, available, gameClock, governorLevels, hackingGain, installState, MIN_GAIN, pendingAugs, waitsForGraft, planPurchases, priceStep, shouldInstall, statGain, stocksClear, worth } from '../lib/augs.js';
+import { GOVERNOR_GAIN, NFG, RED_PILL, STAT_WEIGHTS, available, gameClock, governorLevels, hackingGain, installState, MIN_GAIN, PENDING_GAIN, pendingAugs, savesFor, waitsForGraft, planPurchases, priceStep, shouldInstall, statGain, stocksClear, worth } from '../lib/augs.js';
 import { chooseTarget } from '../lib/infil.js';
 import { statusFile, statusText } from '../lib/status.js';
 import { guarded } from '../lib/guard.js';
@@ -11,6 +11,7 @@ const VALUE_FILE = 'data/stocks-value.txt'; // value of the open stock positions
 const SPEED_FILE = 'speed.txt';
 const CLOCK_FILE = 'data/clock.txt'; // state of the game clock, see gameClock
 const INSTALL_FILE = 'data/install.txt'; // 'pending' | 'hold' | '', read by act/graft.js
+const SAVE_FILE = 'data/save.txt'; // money fleet.js must leave for augmentations, or empty
 const FED_FILE = 'data/infil.txt'; // the faction the infiltrations pay into, from act/work.js
 const DAEDALUS = 'Daedalus';
 const CAPS_FILE = 'data/caps.txt';
@@ -89,7 +90,13 @@ export const main = guarded('act/augs.js', async (ns) => {
   const batch = batchGain(ns, { plan, queued, offers, factions });
   const gain = batch.hacking;
   const lift = liftOf(ns, batch.stats);
-  const pending = pendingAugs({ offers, owned, planned: names, fed: ns.read(FED_FILE) });
+  const near = pendingAugs({ offers, owned, planned: names, fed: ns.read(FED_FILE) });
+  const money = ns.getServerMoneyAvailable('home');
+  const cost = planPurchases(available(offers, owned).filter((o) => o.hacking >= PENDING_GAIN), owned, Infinity, priceStep(ns.getResetInfo().ownedSF.get(11))).reduce((sum, p) => sum + p.cost, 0);
+  // Once the reputation is earned the money decides: fleet.js keeps it back from the servers meanwhile.
+  const saving = installed >= required && !daedalus.joined && near.length === 0 && savesFor({ cost, money });
+  ns.write(SAVE_FILE, saving ? String(cost) : '', 'w');
+  const pending = saving ? [`money (${ns.format.number(cost)})`] : near;
   const go = shouldInstall({ names: counted, minutes, daedalus, installed, required, gain, lift, pending });
   const state = installState({ install: go, daedalus, installed, queued: counted.length, required });
   ns.write(INSTALL_FILE, state, 'w');

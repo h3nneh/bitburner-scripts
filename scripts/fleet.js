@@ -6,6 +6,7 @@ import { guarded } from './lib/guard.js';
 const MIN_RAM = 8;
 const DEFAULT_PART = 0.25; // of the money per purchase, the rest stays for augmentations
 const IDLE_MS = 10000;
+const SAVE_FILE = 'data/save.txt'; // money act/augs.js is saving for augmentations that have their reputation
 
 const look = (ns, reserve, part) => ({
   budget: (ns.getServerMoneyAvailable('home') - reserve) * part,
@@ -34,6 +35,7 @@ export const main = guarded('fleet.js', async (ns) => {
   const reserve = Number(ns.args[1] ?? 0);
   while (true) {
     const rows = parseStatus(ns.read(statusFile('hack')))?.rows ?? null;
-    if (!wantsMore(rows) || !step(ns, reserve, budgetPart(rows, part))) await ns.sleep(IDLE_MS);
+    const kept = Math.max(reserve, Number(ns.read(SAVE_FILE)) || 0);
+    if (!wantsMore(rows) || !step(ns, kept, budgetPart(rows, part))) await ns.sleep(IDLE_MS);
   }
 });
