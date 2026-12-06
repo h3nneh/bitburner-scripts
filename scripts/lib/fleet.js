@@ -19,8 +19,10 @@ export const nextMove = (view) => (view.owned.length < view.limit ? buy(view) : 
 
 const BUSY_ENOUGH = 0.8; // share of the threads in use below which more servers would only stand idle
 
-// rows: the status rows of the hack manager (or null while it has not reported).
+// rows: the status rows of the hack manager (or null while it has not reported). Threads that train
+// hacking experience are never too many, so servers are always wanted while they train.
 export const wantsMore = (rows) => {
+  if (rows?.some(([label, value]) => label === 'experience' && value === 'training')) return true;
   const [busy, total] = (rows?.find(([label]) => label === 'threads')?.[1] ?? '').split(/[/ ]/).map(Number);
   return !(total > 0) || busy / total >= BUSY_ENOUGH;
 };

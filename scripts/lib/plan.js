@@ -166,3 +166,12 @@ export const xpTarget = (servers, level) => {
   const open = servers.filter((s) => s.root && s.host !== 'home' && s.reqHack <= level);
   return open.reduce((best, s) => (best === null || perSecond(s) > perSecond(best) ? s : best), null)?.host ?? null;
 };
+
+const DAEDALUS_LEVEL = 2500; // hacking level at which Daedalus invites
+const LAST_SERVER = 'w0r1d_d43m0n'; // appears with the red pill; hacking it ends the BitNode
+const XP_SHARES = { below: 0.4, above: 0.05 };
+
+// Share of all threads that train hacking experience: the hacking level gates both steps to the end
+// of the BitNode, and a thread that only trains earns many times the experience of one in a wave.
+export const needsXp = ({ level, servers }) => level < Math.max(DAEDALUS_LEVEL, servers.find((s) => s.host === LAST_SERVER)?.reqHack ?? 0);
+export const xpShare = (facts) => (needsXp(facts) ? XP_SHARES.below : XP_SHARES.above);

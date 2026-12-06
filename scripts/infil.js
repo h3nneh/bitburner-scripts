@@ -15,6 +15,10 @@ const POLL_MS = 200; // game time
 const IDLE_MS = 5000;
 const MAX_POLLS = 3000; // ten game minutes for one infiltration
 const KEY_EVENT = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false };
+const TRACE_FILE = 'data/infil-trace.txt'; // not empty: every run is appended to LOG_FILE (measuring)
+const LOG_FILE = 'data/infil-log.txt';
+const T = { marks: [], stages: [] }; // TRACE
+const mark = (name) => T.marks.push([name, globalThis.performance.now()]); // TRACE
 
 const page = () => globalThis['doc' + 'ument'];
 // One turn of the browser's task queue: the page draws in such turns, however fast the game time runs.
@@ -46,9 +50,12 @@ const modelOf = (element) => modelAbove(element[keyOf(element, '__reactFiber$')]
 const entered = async (ns, target) => {
   const sing = ns.singularity;
   if (ns.getPlayer().city !== target.city && !sing.travelToCity(target.city)) return null;
+  mark('travelled');
   if (!sing.goToLocation(target.name)) return null;
+  mark('went');
   const door = await shown(() => buttonWith('Infiltrate Company'));
   if (door === null) return null;
+  mark('door');
   propsOf(door).onClick({ isTrusted: true });
   return shown(() => buttonWith('Start'));
 };
@@ -60,6 +67,7 @@ const solving = (model) => {
     if (lock.busy) return;
     lock.busy = true;
     const stage = model.stage;
+    if (T.last !== stage) { T.last = stage; T.stages.push([solve(stage).kind, globalThis.performance.now()]); }
     solve(stage).keys.forEach((key) => {
       if (model.stage === stage) stage.onKey({ key, ...KEY_EVENT });
     });
@@ -71,32 +79,44 @@ const solving = (model) => {
 const cashedIn = async (faction) => {
   const picked = () => page().querySelector('input.MuiSelect-nativeInput')?.value === faction;
   if ((await shown(() => buttonWith('Sell for'))) === null) return 'no reward page';
+  mark('page');
   if (faction !== '' && !picked()) {
     propsOf(page().querySelector('input.MuiSelect-nativeInput')).onChange({ target: { value: faction } });
     await shown(picked, PICK_TURNS);
   }
+  mark('picked');
   const trade = buttonWith('Trade for');
   const tradable = faction !== '' && trade !== undefined && !trade.disabled && picked();
   const button = tradable ? trade : buttonWith('Sell for');
   const offer = button.textContent.trim();
   button.click();
+  mark('clicked');
   await shown(() => buttonWith('Sell for') === undefined);
+  mark('gone');
   return tradable ? `${offer} with ${faction}` : offer;
 };
 
 // One infiltration from the door to the reward; returns { outcome, seconds (game time) }.
 const infiltrated = async (ns, target) => {
   const began = Date.now();
+  T.marks = []; T.stages = []; T.last = null; mark('begin');
+  const market = globalThis[BOOST_KEY]?.markets?.[0];
+  T.market = market ? { floors: market.floors, last: market.lastChangeTimestamp } : null;
   const spent = () => ((Date.now() - began) * speedOf(ns)) / 1000;
   const start = await entered(ns, target);
   const model = start === null ? null : modelOf(start);
+  mark('intro');
   if (model === null) return { outcome: 'no entry', seconds: spent() };
   const boost = globalThis[BOOST_KEY];
   const stop = solving(model);
   if (boost) boost.running = model;
   propsOf(start).onClick();
+  T.started = model.gameStartTimestamp; T.lastAt = market?.lastChangeTimestamp;
+  mark('started');
   for (let polls = 0; polls < MAX_POLLS && standing(model) === 'running'; polls += 1) await ns.sleep(POLL_MS);
   stop();
+  mark('ended');
+  T.startedEnd = model.gameStartTimestamp; T.lastEnd = market?.lastChangeTimestamp;
   if (boost) boost.running = null;
   if (standing(model) !== 'won') {
     model.cancel();
@@ -125,6 +145,8 @@ export async function main(ns) {
       continue;
     }
     const { outcome, seconds } = await infiltrated(ns, target);
+    mark('done');
+    if (ns.read(TRACE_FILE) !== '') ns.write(LOG_FILE, `${JSON.stringify({ at: Date.now(), speed: speedOf(ns), target: target.name, levels: target.levels, period: target.period, overhead: state.overhead, outcome, seconds, stats: statsOf(player.skills), int: player.skills.intelligence, city: player.city, market: T.market, started: T.started, lastAt: T.lastAt, startedEnd: T.startedEnd, lastEnd: T.lastEnd, marks: T.marks.map(([n, t]) => [n, Math.round((t - T.marks[0][1]) * 100) / 100]), stages: T.stages.map(([k, t]) => [k, Math.round((t - T.marks[0][1]) * 100) / 100]) })}\n`, 'a');
     const won = !['no entry', 'lost', 'timed out', 'no reward page'].includes(outcome);
     state = { runs: state.runs + (won ? 1 : 0), lost: state.lost + (won ? 0 : 1), overhead: won ? Math.max(0, seconds - target.levels * 1.7) : state.overhead, last: outcome };
     await ns.sleep(Math.max(POLL_MS, (target.period - seconds) * 1000));

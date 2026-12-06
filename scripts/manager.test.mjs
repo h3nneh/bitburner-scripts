@@ -112,9 +112,9 @@ test('tick holds threads back for a better target that is still short', () => {
   const used = (ns) => ns.calls.exec.reduce((sum, [, , threads]) => sum + threads, 0);
   const flying = (size) => ({ 'iron-gym': [{ pid: 7, count: 1, size, kind: 'prep' }] });
   const short = fakeNs({ files: ['BruteSSH.exe'], level: 300, running: [7] });
-  tick(short, { ready, wave: 1, flights: flying(2) }, 1000);
+  tick(short, { ready, wave: 1, flights: flying(2), train: false }, 1000);
   const served = fakeNs({ files: ['BruteSSH.exe'], level: 300, running: [7] });
-  tick(served, { ready, wave: 1, flights: flying(38) }, 1000);
+  tick(served, { ready, wave: 1, flights: flying(38), train: false }, 1000);
   assert.ok(used(short) <= 8, `short ${used(short)}`);
   assert.ok(used(served) > used(short));
   assert.ok([...short.calls.exec, ...served.calls.exec].every(([, , , target]) => target === 'n00dles'));
@@ -127,7 +127,7 @@ test('tick reserves the steady-state need of a busy target even while its money 
   ns.servers.CSEC.maxMoney = 1000;
   ns.servers.CSEC.money = 1000;
   ns.servers.n00dles.money = 35000; // a hack just landed: refilling alone would need only 5 threads
-  const state = { ready: ['n00dles', 'CSEC'], wave: 1, flights: { n00dles: [{ pid: 7, count: 1, size: 3, kind: 'attack' }] } };
+  const state = { ready: ['n00dles', 'CSEC'], wave: 1, train: false, flights: { n00dles: [{ pid: 7, count: 1, size: 3, kind: 'attack' }] } };
   tick(ns, state, 1000);
   const used = ns.calls.exec.reduce((sum, [, , threads]) => sum + threads, 0);
   assert.ok(used <= 20 - (16 - 3), `used ${used}`); // a full batch for n00dles is 16 threads, 3 are running
@@ -161,7 +161,7 @@ test('tick ignores hacknet servers, which reject the hacking functions', () => {
 test('tick spends idle threads away from home on the reputation boost, once at a time', () => {
   const ns = fakeNs({ files: ['BruteSSH.exe'], level: 1 });
   ns.servers.CSEC.maxRam = 4096; // more than the waves use: the boost gets a fifth of the rest
-  const first = tick(ns, { ready: [], wave: 0 }, 1000);
+  const first = tick(ns, { ready: [], wave: 0, train: false }, 1000);
   assert.ok(ns.calls.rep.length > 0);
   assert.ok(ns.calls.rep.every(([, host, threads]) => host !== 'home' && threads > 0));
   assert.equal(first.boosters.length, ns.calls.rep.length);
@@ -196,14 +196,28 @@ test('tick charges the listed Stanek fragments in turn with idle threads', () =>
   assert.equal(second.turn, 2);
 });
 
-test('tick weakens a server for hacking experience with idle threads, once at a time', () => {
+test('tick reserves a share of all threads for hacking experience before the waves, once at a time', () => {
   const ns = fakeNs({ files: ['BruteSSH.exe'], level: 1 });
   const isXp = (args) => args[0] === 'w/weaken.js' && args[5] === 'xp';
   const first = tick(ns, { ready: [], wave: 0 }, 1000);
   const started = ns.calls.exec.filter(isXp);
+  const threads = (list) => list.reduce((sum, args) => sum + args[2], 0);
   assert.ok(started.length > 0);
-  assert.ok(started.every(([, host, threads]) => host !== 'home' && threads > 0));
+  assert.ok(threads(started) >= 0.3 * threads(ns.calls.exec), `${threads(started)} of ${threads(ns.calls.exec)}`);
+  assert.ok(ns.calls.exec.findIndex(isXp) === 0, 'experience comes before the waves');
   assert.equal(first.trainers.length, started.length);
   tick(ns, first, 2000);
   assert.equal(ns.calls.exec.filter(isXp).length, started.length);
+});
+
+test('tick keeps threads back for Stanek charging even when the waves want everything', () => {
+  const ns = fakeNs({ files: ['BruteSSH.exe'], level: 1 });
+  ns.servers.CSEC.maxRam = 1024; // the waves alone would fill this
+  const read = ns.read;
+  ns.read = (file) => (file === 'data/charge.txt' ? JSON.stringify([{ x: 0, y: 0 }]) : read(file));
+  const first = tick(ns, { ready: [], wave: 0 }, 1000);
+  assert.ok(ns.calls.charge.length > 0, 'a charger was started');
+  const before = ns.calls.charge.length;
+  tick(ns, first, 2000);
+  assert.equal(ns.calls.charge.length, before, 'no second round while the first one runs');
 });

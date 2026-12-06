@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SPACING_MS, STEP_MS, jobs, slotsFor, waveSpan, spareSlots, allocate, appraise, buildPool, delays, planWave, poolSize, rankTargets, score, waveSize, xpTarget } from './plan.js';
+import { SPACING_MS, STEP_MS, jobs, slotsFor, waveSpan, spareSlots, allocate, appraise, buildPool, delays, planWave, poolSize, rankTargets, score, waveSize, needsXp, xpShare, xpTarget } from './plan.js';
 
 const server = (over = {}) => ({
   host: 'x', root: true, maxRam: 16, usedRam: 0, maxMoney: 1e6, money: 1e6, sec: 5, minSec: 5, reqHack: 1, ports: 0, ...over,
@@ -203,4 +203,17 @@ test('xpTarget takes the rooted server whose weakening brings most experience pe
   assert.equal(xpTarget(servers, 500), 'joesguns');
   assert.equal(xpTarget(servers, 5), 'n00dles');
   assert.equal(xpTarget([server('home', 1, 1)], 500), null);
+});
+
+test('xpShare reserves many threads for experience below the level the BitNode asks for, few above', () => {
+  const daemon = { host: 'w0r1d_d43m0n', reqHack: 3600 };
+  assert.equal(xpShare({ level: 1700, servers: [] }), 0.4);
+  assert.equal(xpShare({ level: 2500, servers: [] }), 0.05);
+  assert.equal(xpShare({ level: 2500, servers: [daemon] }), 0.4);
+  assert.equal(xpShare({ level: 3600, servers: [daemon] }), 0.05);
+});
+
+test('needsXp tells whether the hacking level is still below what the BitNode asks for', () => {
+  assert.equal(needsXp({ level: 100, servers: [] }), true);
+  assert.equal(needsXp({ level: 2500, servers: [] }), false);
 });

@@ -2,7 +2,7 @@
 // BitNode, the steps to its end, the key figures and the finished runs; below a strip with one dot per
 // script and one tile per module (status files), drawn as bars and figures instead of text.
 // Start: `run dash.js`.
-import { cards, record, short, tailBox } from './lib/dash.js';
+import { cards, coverBox, covers, record, short, stretch, tailBox } from './lib/dash.js';
 import { tracked, want } from './lib/dashblocks.js';
 import { GAP, ROW, TILE_INNER, columnsOf, el } from './lib/dashdraw.js';
 import { HERO, hero, strip } from './lib/dashhead.js';
@@ -19,6 +19,10 @@ const RUNS_FILE = 'data/runs.txt'; // finished BitNodes, from act/destroy.js
 const MARKS_FILE = 'data/marks.txt'; // { [node reset time]: milestones of this BitNode }, from main.js
 const MARGIN = { left: 210, top: 0, right: 340, bottom: 60 }; // sidebar, overview panel and terminal input stay visible
 const SIDEBAR = '.MuiDrawer-paper';
+const TITLE = 'Dashboard';
+const PIN_MARK = 'data-claude-dash';
+const PIN_STYLE = 'claude-dash-style';
+const OVERVIEW_ROW = 'overview-extra-hook-0'; // a cell of the spare row the game's overview panel offers to scripts
 const MIN_SIZE = [600, 400];
 const TITLE_BAR = 44; // of the tail window, with its padding
 const CANVAS = [1300, 820]; // dashboard size that the pixel sizes are made for; other sizes are zoomed
@@ -123,9 +127,45 @@ const render = (ns, { zoom, inner }, { all, views, lines, columns }) => {
   );
 };
 
-// The place for the dashboard: the game window without the sidebar (measured), overview and terminal input.
-const place = (ns) => {
-  const sidebar = globalThis['doc' + 'ument'].querySelector(SIDEBAR)?.getBoundingClientRect().width;
+const page = () => globalThis['doc' + 'ument'];
+
+// The spare row of the game's overview panel and the panel itself, or null while it is not shown.
+const overview = () => {
+  const row = page().getElementById(OVERVIEW_ROW)?.parentElement ?? null;
+  const panel = row?.closest('.MuiPaper-root') ?? null;
+  return panel === null ? null : { row, panel };
+};
+
+// While the dashboard covers the page, the overview panel is stretched to the height of the window,
+// so that nothing of the page shows below it. The panel belongs to the game: this changes its style.
+const fit = (ns, cover) => {
+  const found = overview();
+  if (found === null) return 0;
+  const rowHeight = found.row.getBoundingClientRect().height;
+  const wanted = cover ? stretch({ windowHeight: ns.ui.windowSize()[1], panelHeight: found.panel.getBoundingClientRect().height, rowHeight }) : 0;
+  if (Math.abs(wanted - rowHeight) > 1 || (!cover && found.row.style.height !== '')) found.row.style.height = cover ? `${wanted}px` : '';
+  return found.panel.getBoundingClientRect().width;
+};
+
+// The game hides all log windows on the infiltration page; with the infiltration bot at work the
+// dashboard would blink several times a second. A style rule keeps this one window shown.
+const pin = () => {
+  const doc = page();
+  if (doc.getElementById(PIN_STYLE) === null) {
+    const rule = doc.createElement('style');
+    rule.id = PIN_STYLE;
+    rule.textContent = `[${PIN_MARK}] { display: flex !important; }`;
+    doc.head.appendChild(rule);
+  }
+  [...doc.querySelectorAll('.react-draggable')].filter((box) => box.textContent.startsWith(TITLE) && !box.hasAttribute(PIN_MARK)).forEach((box) => box.setAttribute(PIN_MARK, ''));
+};
+
+// The place for the dashboard: the game window without the sidebar (measured), overview and terminal
+// input; or, while it covers the page, everything beside the overview panel.
+const place = (ns, cover) => {
+  const overviewWidth = fit(ns, cover);
+  if (cover) return coverBox(ns.ui.windowSize(), overviewWidth, MIN_SIZE);
+  const sidebar = page().querySelector(SIDEBAR)?.getBoundingClientRect().width;
   return tailBox(ns.ui.windowSize(), { ...MARGIN, left: Math.round(sidebar ?? MARGIN.left) + 2 }, MIN_SIZE);
 };
 
@@ -133,13 +173,14 @@ const same = (a, b) => a !== null && a.x === b.x && a.y === b.y && a.width === b
 
 // One refresh: follows the game window when its size changed, records the histories, draws.
 const frame = (ns, state) => {
-  const box = place(ns);
+  pin();
+  const files = Object.fromEntries(ns.ls('home', 'status/').map((file) => [file, ns.read(file)]));
+  const all = cards(files, Date.now(), STALE_MS);
+  const box = place(ns, covers(all));
   if (!same(state.box, box)) {
     ns.ui.moveTail(box.x, box.y);
     ns.ui.resizeTail(box.width, box.height);
   }
-  const files = Object.fromEntries(ns.ls('home', 'status/').map((file) => [file, ns.read(file)]));
-  const all = cards(files, Date.now(), STALE_MS);
   const views = all.filter((card) => !ABOVE.includes(card.name)).map(view);
   const lines = record(state.lines, [...samples(ns), ...tracked(views)], HISTORY);
   const zoom = scaleFor(box, CANVAS, ZOOM);
@@ -153,8 +194,11 @@ const frame = (ns, state) => {
 export async function main(ns) {
   ns.disableLog('ALL');
   ns.ui.openTail();
-  ns.atExit(() => ns.ui.closeTail());
-  ns.ui.setTailTitle('Dashboard');
+  ns.atExit(() => {
+    fit(ns, false);
+    ns.ui.closeTail();
+  });
+  ns.ui.setTailTitle(TITLE);
   let state = { box: null, lines: {}, groups: null };
   while (true) {
     state = frame(ns, state);

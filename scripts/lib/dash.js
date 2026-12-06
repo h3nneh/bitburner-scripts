@@ -2,7 +2,7 @@
 import { parseStatus } from './status.js';
 
 // The suite itself first, then what earns money, what earns progress, and the side activities.
-const ORDER = ['main', 'runs', 'boost', 'hack', 'fleet', 'stocks', 'corp', 'hacknet', 'gang', 'work', 'company', 'augs', 'graft', 'sleeves', 'bladeburner', 'go', 'stanek', 'contracts'];
+const ORDER = ['main', 'runs', 'boost', 'hack', 'fleet', 'stocks', 'corp', 'hacknet', 'gang', 'work', 'company', 'infil', 'augs', 'graft', 'sleeves', 'bladeburner', 'go', 'stanek', 'contracts', 'casino'];
 const UNITS = [[1e15, 'q'], [1e12, 't'], [1e9, 'b'], [1e6, 'm'], [1e3, 'k']];
 
 const rank = (name) => (ORDER.includes(name) ? ORDER.indexOf(name) : ORDER.length);
@@ -78,6 +78,17 @@ export const tailBox = ([width, height], margin, [minWidth, minHeight]) => ({
   width: Math.max(minWidth, width - margin.left - margin.right),
   height: Math.max(minHeight, height - margin.top - margin.bottom),
 });
+
+// Whether the dashboard should hide the page of the game: the infiltration bot changes it several
+// times a second. list: the cards of all modules.
+export const covers = (list) => list.some((card) => card.name === 'infil' && !card.stale && card.rows.some(([label, value]) => label === 'target' && value !== 'none'));
+
+// The dashboard over the whole game window, beside the overview panel (which stays on top of the page).
+export const coverBox = ([width, height], overviewWidth, [minWidth, minHeight]) => ({ x: 0, y: 0, width: Math.max(minWidth, width - overviewWidth), height: Math.max(minHeight, height) });
+
+// Height of the spare row of the overview panel that makes the panel as tall as the window, so that
+// it hides the page below it.
+export const stretch = ({ windowHeight, panelHeight, rowHeight }) => Math.max(0, windowHeight - (panelHeight - rowHeight));
 
 // History for the sparklines: the newest `limit` values.
 export const sample = (history, value, limit) => [...history, value].slice(-limit);

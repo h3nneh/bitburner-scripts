@@ -42,3 +42,8 @@ test('wantsMore asks for servers only while the hack waves use most of the threa
   assert.equal(wantsMore(null), true);
   assert.equal(wantsMore([['threads', '0/0 busy']]), true);
 });
+
+test('wantsMore always asks for servers while threads train hacking experience', () => {
+  assert.equal(wantsMore([['threads', '10/1000 busy'], ['experience', 'training']]), true);
+  assert.equal(wantsMore([['threads', '10/1000 busy'], ['experience', 'enough']]), false);
+});
