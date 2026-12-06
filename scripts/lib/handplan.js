@@ -2,7 +2,7 @@
 // what the game's pages show (lib/reads.js) and the table of multipliers (lib/augdata.js), for
 // playing without the Singularity API.
 import { augsOf, multsOf, needsOf } from './augdata.js';
-import { NFG, hackingGain, statGain, worth } from './augs.js';
+import { NFG, RED_PILL, hackingGain, statGain, worth } from './augs.js';
 import { nextTier } from './infil.js';
 import { idleTask } from './sleeves.js';
 import { trainingTask } from './work.js';
@@ -64,5 +64,23 @@ export const playerTask = ({ work, player, infiltrating }) => {
   if (work !== null) return { key: `faction ${work}`, action: 'work', args: [work] };
   const task = idleTask({ skills: player.skills, money: player.money });
   return task.type === 'gym' ? { key: `gym ${task.stat}`, action: 'gym', args: [GYM_STATS[task.stat]] } : { key: `crime ${task.crime}`, action: 'crime', args: [task.crime] };
+};
+
+const DAEDALUS = 'Daedalus';
+const REP_PER_MONEY = 1e-6; // reputation a donated dollar gives before the multipliers
+const GIFT_MARGIN = 1.05; // the reputation on the page is rounded
+const GIFT_SHARE = 0.9; // of the money
+const LEAST_GIFT = 1e6;
+
+// The donation that buys the red pill's reputation: { faction, amount } or null. factions: factionList;
+// repMult: the player's faction reputation multiplier; favorNeeded: the favor from which donations are taken.
+// Without enough money the gift is what there is: the reputation stays until the install.
+export const gift = ({ factions, offers, owned, money, repMult, favorNeeded }) => {
+  const daedalus = factions.find((f) => f.joined && f.name === DAEDALUS);
+  const pill = offers.find((o) => o.name === RED_PILL);
+  if (daedalus === undefined || pill === undefined || owned.includes(RED_PILL) || daedalus.favor < favorNeeded) return null;
+  const missing = pill.repReq - daedalus.rep;
+  const amount = Math.floor(Math.min(money * GIFT_SHARE, (missing / REP_PER_MONEY / repMult) * GIFT_MARGIN));
+  return missing <= 0 || amount < LEAST_GIFT ? null : { faction: DAEDALUS, amount };
 };
 

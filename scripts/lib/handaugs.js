@@ -5,7 +5,7 @@ import { chooseTarget } from './infil.js';
 
 const DAEDALUS = 'Daedalus';
 const AUGS_NEEDED = 30; // Daedalus' requirement (the BitNode multipliers cannot be read without Source-File 5)
-const FAVOR_TO_DONATE = 150;
+export const FAVOR_TO_DONATE = 150; // BitNode 1's; the page shows the BitNode's own only below it
 const FAVOR_REP = 25000; // reputation of the first favor
 const FAVOR_STEP = 1.02;
 

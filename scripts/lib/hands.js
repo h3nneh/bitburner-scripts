@@ -25,6 +25,7 @@ export const ACTIONS = {
   join: (from, faction) => [['menu', 'Factions'], ['row', faction, 'Join!']],
   work: (from, faction, kind) => [['menu', 'Factions'], ['row', faction, 'Details'], kind === undefined ? ['either', ...WORK_KINDS] : ['button', kind], ['maybe', UNFOCUS]],
   buy: (from, faction, augmentation) => [['menu', 'Factions'], ['row', faction, 'Augments'], ['row', augmentation, 'Buy'], ['maybe', 'Purchase']],
+  donate: (from, faction, amount) => [['menu', 'Factions'], ['row', faction, 'Details'], ['field', 'Donation amount', String(amount)], ['button', 'donate'], ['dismiss']],
   install: () => [['menu', 'Augmentations'], ['button', 'Install Augmentations'], ['button', 'Confirm']],
   travel: (from, city) => (from === city ? [] : trip(city)),
   ram: (from) => vendor(from, "Upgrade 'home' RAM"),

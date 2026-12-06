@@ -2,7 +2,7 @@
 // real one and the waiting. Page access through globalThis costs no RAM.
 import { BOOST_KEY } from './boost.js';
 import { LOCK, onArrival } from './hands.js';
-import { buttonWith, cityLetter, enter, fill, linesAfter, menuItem, place, press, rowButton, submit, wayOut } from './ui.js';
+import { backdrop, buttonWith, cityLetter, enter, field, fill, linesAfter, menuItem, place, press, rowButton, submit, wayOut, write } from './ui.js';
 
 const DRAW_MS = 20; // real time between two looks at the page
 const POLL_MS = 200; // game time
@@ -34,13 +34,16 @@ const TARGETS = {
   either: (starts) => starts.map((start) => buttonWith(page(), start)).find((button) => button !== undefined),
   place: ([name]) => place(page(), name),
   city: ([name]) => cityLetter(page(), name),
+  field: ([placeholder]) => field(page(), placeholder),
+  dismiss: () => backdrop(page()),
 };
+const OPTIONAL = ['maybe', 'dismiss']; // steps for something that may not come
 
 // Carries out one step (lib/hands.js): null when it worked (or was not needed), else what went wrong.
 const done = async ([kind, ...what]) => {
-  const target = await until(() => TARGETS[kind](what), kind === 'maybe' ? SHORT : undefined);
-  if (target === null) return kind === 'maybe' ? null : 'not there';
-  const pressed = kind === 'menu' ? (target.click(), true) : press(target);
+  const target = await until(() => TARGETS[kind](what), OPTIONAL.includes(kind) ? SHORT : undefined);
+  if (target === null) return OPTIONAL.includes(kind) ? null : 'not there';
+  const pressed = kind === 'menu' ? (target.click(), true) : kind === 'field' ? write(target, what[1]) : press(target);
   await pause();
   return pressed ? null : 'disabled';
 };

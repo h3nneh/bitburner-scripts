@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bitverseMove, buttonWith, enter, fill, lastLines, portal, wayOut, linesAfter, menuItem, propsOf, shown, submit } from './ui.js';
+import { backdrop, bitverseMove, buttonWith, enter, field, fill, write, lastLines, portal, wayOut, linesAfter, menuItem, propsOf, shown, submit } from './ui.js';
 
 const element = (text, more = {}) => ({ textContent: text, ...more });
 const fakePage = (found) => ({ querySelectorAll: (query) => found[query] ?? [], getElementById: (id) => found[`#${id}`] ?? null });
@@ -102,4 +102,21 @@ test('bitverseMove does what remains once every script is stopped: BitNode, ente
   const input = { __reactProps$x: { value: 'run boot.js', onChange: () => {}, onKeyDown: () => sent.push('enter') } };
   assert.equal(bitverseMove(fakePage({ button: [], '#terminal-input': input }), 12, 'run boot.js'), true); // the new BitNode: start the suite
   assert.deepEqual(sent, ['enter']);
+});
+
+test('field finds an input by its placeholder and write fills it through its own handler', () => {
+  const typed = [];
+  const input = { getAttribute: (name) => (name === 'placeholder' ? 'Donation amount' : null), __reactProps$x: { onChange: (event) => typed.push(event.target.value) } };
+  const doc = fakePage({ input: [{ getAttribute: () => null }, input] });
+  assert.equal(field(doc, 'Donation amount'), input);
+  assert.equal(field(doc, 'Something else'), undefined);
+  assert.equal(write(input, '5000000'), true);
+  assert.deepEqual(typed, ['5000000']);
+  assert.equal(write({}, '1'), false);
+});
+
+test('backdrop is the dimmed background of an open dialog that closes it on a click', () => {
+  const closing = { __reactProps$x: { onClick: () => {} } };
+  assert.equal(backdrop(fakePage({ '.MuiBackdrop-root': [{ __reactProps$x: {} }, closing] })), closing);
+  assert.equal(backdrop(fakePage({})), undefined);
 });

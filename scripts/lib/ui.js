@@ -75,6 +75,18 @@ export const enter = (doc, command) => {
   return false;
 };
 
+// An input by its placeholder, e.g. the donation box of a faction; undefined when it is not shown.
+export const field = (doc, placeholder) => [...doc.querySelectorAll('input')].find((input) => input.getAttribute?.('placeholder') === placeholder);
+// Writes into an input through its own handler; false without one.
+export const write = (input, text) => {
+  const props = propsOf(input);
+  if (props?.onChange === undefined) return false;
+  props.onChange({ target: { value: text } });
+  return true;
+};
+// The dimmed background of an open dialog: a click on it closes the dialog. Undefined without one.
+export const backdrop = (doc) => [...doc.querySelectorAll('.MuiBackdrop-root')].find((element) => propsOf(element)?.onClick !== undefined);
+
 // A BitNode on the BitVerse page: its spot in the picture (labelled) or, with the picture switched off, its button.
 export const portal = (doc, n) => [...doc.querySelectorAll('button')].find((button) => (button.getAttribute?.('aria-label') ?? clean(button)).startsWith(`BitNode-${n}:`));
 

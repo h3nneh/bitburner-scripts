@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cityFactionsWanted, due, offersFrom, ownedFrom, playerTask, repNeeds } from './handplan.js';
+import { cityFactionsWanted, due, gift, offersFrom, ownedFrom, playerTask, repNeeds } from './handplan.js';
 
 const factions = [
   { name: 'CyberSec', joined: true, left: 2, favor: 0, rep: 5000 },
@@ -69,4 +69,17 @@ test('playerTask: while infiltrations run, stats that open the next target come 
   assert.match(task.key, /^training /);
   const rich = playerTask({ work: null, player: person(5, 1e6), infiltrating: true });
   assert.ok(!rich.key.startsWith('training ')); // the fees must not eat the first money
+});
+
+test('gift: the donation that buys the red pill\'s reputation once Daedalus takes donations', () => {
+  const daedalus = (favor, rep) => [{ name: 'Daedalus', joined: true, favor, rep }];
+  const offers = [{ name: 'The Red Pill', faction: 'Daedalus', repReq: 2.5e6 }];
+  const facts = { offers, owned: [], money: 1e13, repMult: 2, favorNeeded: 150 };
+  assert.deepEqual(gift({ ...facts, factions: daedalus(150, 500e3) }), { faction: 'Daedalus', amount: 1.05e12 }); // 2m reputation at 2 per million, and a margin
+  assert.equal(gift({ ...facts, factions: daedalus(149, 500e3) }), null); // no donations yet
+  assert.equal(gift({ ...facts, factions: daedalus(150, 2.5e6) }), null); // nothing missing
+  assert.equal(gift({ ...facts, factions: daedalus(150, 500e3), owned: ['The Red Pill'] }), null);
+  assert.equal(gift({ ...facts, factions: [{ name: 'Daedalus', joined: false, favor: 150, rep: 0 }] }), null);
+  assert.deepEqual(gift({ ...facts, factions: daedalus(150, 500e3), money: 1e11 }), { faction: 'Daedalus', amount: 9e10 }); // what there is, less a rest: the reputation stays
+  assert.equal(gift({ ...facts, factions: daedalus(150, 500e3), money: 1e5 }), null);
 });

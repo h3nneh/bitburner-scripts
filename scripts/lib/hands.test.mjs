@@ -111,3 +111,7 @@ test('the page lock: a script that clicks waits for the running infiltration ins
   assert.equal(afterRun(LOCK.hands), LOCK.hands); // taken meanwhile (the bot seemed gone): not ours to give away
   assert.equal(afterRun(LOCK.free), LOCK.free);
 });
+
+test('a donation: the faction\'s page, the amount into its box, the button, and the note that follows is closed', () => {
+  assert.deepEqual(stepsFor('donate', ['Daedalus', 2500000000], 'Aevum'), [['menu', 'Factions'], ['row', 'Daedalus', 'Details'], ['field', 'Donation amount', '2500000000'], ['button', 'donate'], ['dismiss']]);
+});

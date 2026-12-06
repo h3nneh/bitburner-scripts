@@ -5,8 +5,8 @@
 // infiltrations waiting. Decisions are the planners' of lib/ (handplan.js, handaugs.js).
 // Args: 'dry' reads and decides only and writes the decision to data/hand-turn.txt.
 import { STAT_WEIGHTS, gameClock, stocksClear } from '../lib/augs.js';
-import { installPlan } from '../lib/handaugs.js';
-import { cityFactionsWanted, due, offersFrom, ownedFrom, playerTask, repNeeds } from '../lib/handplan.js';
+import { FAVOR_TO_DONATE, installPlan } from '../lib/handaugs.js';
+import { cityFactionsWanted, due, gift, offersFrom, ownedFrom, playerTask, repNeeds } from '../lib/handplan.js';
 import { stepsFor } from '../lib/hands.js';
 import { PROGRAMS, PROGRAM_PRICES, cityToVisit, homeRamCost, invitesToAccept, nextPurchase, worthIt } from '../lib/progress.js';
 import { augList, factionList } from '../lib/reads.js';
@@ -38,6 +38,7 @@ const READ_EVERY = 20; // game minutes between two readings of the factions page
 const RAM_PART = 0.5; // of the money, as act/home.js
 const MOST = 12; // purchases of one kind in one visit
 const DRY_FILE = 'data/hand-turn.txt'; // what a dry run would do
+const GIFT_FILE = 'data/hand-gifts.txt'; // the donations made
 
 const json = (ns, file, empty) => JSON.parse(ns.read(file) || empty);
 const money = (ns) => ns.getServerMoneyAvailable('home');
@@ -93,7 +94,8 @@ const judge = (ns, world, { player, installed, minutes, sf11, put }) => {
   const richest = joined.filter((f) => !closed.includes(f.name)).toSorted((a, b) => b.rep - a.rep)[0]?.name ?? ''; // NeuroFlux levels are bought where the reputation is highest
   const rows = [['installed', installed.length], ['queued', verdict.names.length - verdict.plan.length], ['affordable now', verdict.plan.map((p) => p.name).join(', ') || '-'], ['minutes since install', Math.round(minutes)], ['waiting for', verdict.pending.join(', ') || '-'], ['installing', verdict.go ? 'yes' : 'no'], ['infiltrations pay', fed || '-'], ['player', task.key], ['pages read', `${Math.round(world.minutes)} min into the BitNode`]];
   put(statusFile('augs'), statusText(rows, Date.now()));
-  return { verdict, work, task, city, richest };
+  const present = gift({ factions: world.factions, offers, owned, money: player.money, repMult: player.mults.faction_rep, favorNeeded: FAVOR_TO_DONATE });
+  return { verdict, work, task, city, richest, present };
 };
 
 // Stock positions are lost on install: true once the stock daemon has sold everything.
@@ -104,7 +106,8 @@ const stocksSold = (ns) => {
 };
 
 // The clicks the decision asks for: a trip for an invitation, then what the player does meanwhile.
-const follow = async (ns, world, { task, city }) => {
+const follow = async (ns, world, { task, city, present }) => {
+  if (present !== null) ns.write(GIFT_FILE, `${JSON.stringify({ at: Date.now(), ...present, failed: await carryOut(stepsFor('donate', [present.faction, present.amount])) })}\n`, 'a');
   if (city !== null) await carryOut(stepsFor('travel', [city], ns.getPlayer().city));
   const elsewhere = city !== null && AT_HOME.includes(task.action); // the invitation needs the player to stay
   if (elsewhere || task.key === world.work) return world;
@@ -122,7 +125,7 @@ export const main = guarded('hand/turn.js', async (ns) => {
   const state = json(ns, STATE_FILE, '{}');
   const minutes = json(ns, NODE_CLOCK_FILE, '{}').minutes ?? 0;
   const doors = doorsToOpen(ns);
-  const tasks = { shop: nextBuy(ns) !== null || ramDue(ns), doors: doors.length > 0, world: due({ state, key: keyOf(ns.getPlayer().factions, installed), minutes, every: READ_EVERY }) };
+  const tasks = { shop: nextBuy(ns) !== null || ramDue(ns), doors: doors.length > 0, world: state.present === true || due({ state, key: keyOf(ns.getPlayer().factions, installed), minutes, every: READ_EVERY }) };
   const visit = tasks.shop || tasks.doors || tasks.world;
   if (visit && !(await takePage(ns))) return;
   if (tasks.shop && !dry) await shop(ns);
@@ -132,7 +135,7 @@ export const main = guarded('hand/turn.js', async (ns) => {
   const put = dry ? () => {} : (file, text) => ns.write(file, text, 'w');
   const decision = judge(ns, world, { player: ns.getPlayer(), installed, minutes: clock.minutes, sf11: reset.ownedSF.get(11) ?? 0, put });
   const next = visit && !dry ? await follow(ns, world, decision) : world;
-  ns.write(STATE_FILE, JSON.stringify(next), 'w');
+  ns.write(STATE_FILE, JSON.stringify({ ...next, present: decision.present !== null }), 'w'); // a donation is read up on at the next visit
   if (visit) menuItem(page(), 'Terminal')?.click();
   if (dry) return ns.write(DRY_FILE, JSON.stringify({ tasks, factions: world.factions.length, lists: Object.fromEntries(Object.entries(world.lists).map(([name, list]) => [name, list.length])), work: decision.work, task: decision.task.key, city: decision.city, richest: decision.richest, go: decision.verdict.go, state: decision.verdict.state, plan: decision.verdict.plan.map((p) => p.name), pending: decision.verdict.pending, fed: ns.read(INFIL_FILE) }), 'w');
   if (!decision.verdict.go || !stocksSold(ns)) return;

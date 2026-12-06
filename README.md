@@ -84,10 +84,14 @@ Source-File levels active (`{}`: none, as in a first game: 8 GB home, no Singula
 `b1t_flum3.exe` is written beforehand and stays on home, so `run b1t_flum3.exe` on the terminal leaves
 a rehearsal that got stuck.
 
+First result: BitNode 1 as a first game, from `run boot.js` on 8 GB to the next BitNode's start
+without a single Singularity call, took 17.3 game hours.
+
 ## Limits
 
-- By hand there is no company work, no grafting and no donating, and Daedalus is assumed to ask
-  for 30 augmentations.
+- By hand there is no company work and no grafting; Daedalus is assumed to ask for 30
+  augmentations and to take donations from 150 favor (BitNode 1's values). Donating through the
+  page is written but has not been seen working yet.
 - The darknet module is switched off (`data/darknet-trial.txt`: `on`, `alternate` or empty). At
   time compression x100 its load on the game's only thread slows the infiltrations to a fifth
   (measured: 11 instead of 54 runs in 30 real seconds), and they are where the reputation comes
