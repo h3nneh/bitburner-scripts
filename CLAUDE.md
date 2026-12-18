@@ -11,6 +11,8 @@ Claude Code does not read `AGENTS.md` on its own while a `CLAUDE.md` exists.
 
 These are scripts for the browser game **Bitburner**. They run *inside the game*, not via Node.js or any standard runtime. There is no build system, no package manager, and no test suite. The game executes `.js` (and `.ts`) files directly in its NetscriptJS sandbox.
 
+The global testing rule (TDD, 80 % coverage, E2E in `~/.claude/rules/common/testing.md`) does not apply here: there is no runtime outside the game to test against. Verify a change by running the script in the game.
+
 ## Deploying to the game
 
 Scripts are downloaded into the game via `git-pull.js`. From the in-game terminal:
